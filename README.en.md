@@ -6,7 +6,15 @@
 
 Embed a DWG drawing as a native AutoCAD OLE object in a DOCX document. Readers see a generated PNG preview and can recover the embedded drawing. All five Python operations work without Word or AutoCAD. Interactive editing requires desktop software that can activate the object.
 
-For a local install, download `dwg_docx-0.1.0-py3-none-any.whl` from [GitHub Releases](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0) and follow the [installation instructions](docs/package.md). This version is not on PyPI.
+## Install from [PyPI](https://pypi.org/project/dwg-docx/0.1.0/)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install dwg-docx==0.1.0
+.\.venv\Scripts\python.exe -m pip check
+```
+
+Already have a trusted `plate.dwg`? Save the Python example below as `demo.py` and run `.\.venv\Scripts\python.exe demo.py`. To generate a sample, start from an unpacked [source release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0) and follow the source instructions below.
 
 > **Check the drawing before sharing the document.** Recipients can extract the entire DWG. Hidden layers, names in the title block and file properties may survive even when they are absent from the preview. Remove sensitive material from a copy and confirm you can share the complete drawing before embedding it. [How to check the final document](SECURITY.md)
 

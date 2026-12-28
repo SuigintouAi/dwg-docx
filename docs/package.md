@@ -14,7 +14,7 @@ Embed DWG drawings in DOCX files as native OLE objects with PNG previews, extrac
 
 ## 安装 · Installation
 
-使用 Windows x64 和 CPython 3.12。确认 PyPI 已发布本项目的 0.1.0 版本后，可在新环境中执行以下命令。
+在 Windows x64 上使用 64 位 CPython 3.12。以下命令创建独立环境，从 PyPI 安装 0.1.0，再检查依赖。
 
 ```powershell
 python -m venv .venv

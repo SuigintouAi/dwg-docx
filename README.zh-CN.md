@@ -2,11 +2,23 @@
 
 [English](README.md) · [五个操作](docs/api.md) · [逐个文件说明](docs/files.md) · [安装与完整示例](docs/package.md) · [兼容范围](docs/compatibility.md) · [反馈与贡献](CONTRIBUTING.md)
 
-**dwg-docx 0.1.0** · Windows x64 · CPython 3.12 · MIT · 尚未发布到 PyPI
+**dwg-docx 0.1.0** · Windows x64 · CPython 3.12 · MIT · [PyPI](https://pypi.org/project/dwg-docx/0.1.0/)
 
 **把 DWG 嵌入 DOCX，自动生成预览，随时取回原图。** 可以新建文档，也可以把图纸插入已有文档的空段落。五个操作都无需安装 Word 或 AutoCAD。双击编辑嵌入对象时才需要能激活该对象的桌面软件。
 
-首次安装请前往 [GitHub Releases 的 `v0.1.0` 页面](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0)，下载 `dwg_docx-0.1.0-py3-none-any.whl`，然后按[本地安装步骤](#从本地安装包运行)操作。也可以直接[从源码运行](#从源码运行)。
+## 从 PyPI 安装
+
+在 Windows PowerShell 中使用 64 位 CPython 3.12，依次运行下面三行。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install dwg-docx==0.1.0
+.\.venv\Scripts\python.exe -m pip check
+```
+
+有图纸时，把下面的[第一份文档](#第一份文档)示例保存为 `demo.py`，与 `drawing.dwg` 放在当前目录，再运行 `.\.venv\Scripts\python.exe demo.py`。也可以[从本地安装包运行](#从本地安装包运行)或[从源码生成样图](#从源码运行)。
+
+PyPI 上的 0.1.0 修正了 [GitHub 首发包](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0)的一个分类，运行代码和依赖一致。[核对各自的文件摘要](CHANGELOG.md)。
 
 > **分享文档前，请先检查原图。** 收件人可以从 DOCX 中提取完整的 DWG。即使预览里看不到，隐藏图层、图框里的姓名和文件属性等信息也可能保留在原图中。请先在副本里清除不宜外发的内容，确认有权分享整份图纸，再嵌入文档。[如何检查交付文件](SECURITY.md)
 
