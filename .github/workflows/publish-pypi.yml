@@ -1,0 +1,50 @@
+name: Publish dwg-docx to PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Enter dwg-docx==0.1.0 to publish the two verified GitHub release files
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: pypi-dwg-docx
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'SuigintouAi/dwg-docx' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == 'SuigintouAi' &&
+      github.triggering_actor == 'SuigintouAi' &&
+      inputs.release == 'dwg-docx==0.1.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/dwg-docx/0.1.0/
+    permissions:
+      id-token: write
+    steps:
+      - name: Fetch and verify the two published v0.1.0 files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir dist
+          cd dist
+          base=https://github.com/SuigintouAi/dwg-docx/releases/download/v0.1.0
+          for file in dwg_docx-0.1.0-py3-none-any.whl dwg_docx-0.1.0.tar.gz; do
+            curl --fail --silent --show-error --location --retry 3 \
+              --proto '=https' --proto-redir '=https' --output "$file" "$base/$file"
+          done
+          sha256sum --check --strict - <<'SUMS'
+          6d6b39b1423c5e38573cb6e6f74005aefedfe7f6e403cb383b1a0a8a670733ed  dwg_docx-0.1.0-py3-none-any.whl
+          2daf53c92f11a8158d7e15910de2ef371dacbac05b794a0ab4c245cae083ddcf  dwg_docx-0.1.0.tar.gz
+          SUMS
+
+      - name: Publish verified distributions with PyPI Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

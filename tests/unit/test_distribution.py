@@ -165,9 +165,24 @@ class DistributionTests(unittest.TestCase):
     def test_repository_templates_stay_out_of_packages(self):
         files = audit["public_files"]()
         self.assertTrue(files.keys().isdisjoint(audit["REPOSITORY_ONLY"]))
+        self.assertIn(".github/workflows/publish-pypi.yml", audit["REPOSITORY_ONLY"])
         self.assertIn("CONTRIBUTING.md", files)
         self.assertIn("README.en.md", files)
         self.assertIn("SECURITY.md", files)
+
+    def test_only_the_exact_workflow_permission_is_exempt(self):
+        name = audit["PUBLISH_WORKFLOW"]
+        permission = b"      id-token:" + b" write\n"
+        check = audit["_text"]
+        self.assertEqual(check(name, permission), permission.decode())
+        for path, data in (
+            ("other.yml", permission),
+            (name, permission.replace(b"write", b"synthetic")),
+            (name, permission + b"api_key" + b"=synthetic"),
+            (name, permission + permission),
+        ):
+            with self.subTest(path=path, data=data), self.assertRaises(ValueError):
+                check(path, data)
 
     def test_reviewed_source_and_install_instructions(self):
         files = audit["public_files"]()

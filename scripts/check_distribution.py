@@ -35,6 +35,7 @@ UPSTREAM_URLS = {
     "https://github.com/decalage2/olefile",
     "https://github.com/mhammond/pywin32",
 }
+PUBLISH_WORKFLOW = ".github/workflows/publish-pypi.yml"
 REPOSITORY_ONLY = (
     ".gitignore",
     ".gitattributes",
@@ -42,6 +43,7 @@ REPOSITORY_ONLY = (
     ".github/ISSUE_TEMPLATE/feature_request.md",
     ".github/ISSUE_TEMPLATE/usage.md",
     ".github/PULL_REQUEST_TEMPLATE.md",
+    PUBLISH_WORKFLOW,
 )
 SAMPLE = "docs/four-holes.png"
 # Only the reviewed PNG from examples/make_sample.py may enter a source archive.
@@ -112,7 +114,11 @@ def _check_runtime(name, text):
 
 def _text(name, data):
     text = data.decode("utf-8-sig")
-    if "\x00" in text or FORBIDDEN.search(text):
+    scan = text
+    if name == PUBLISH_WORKFLOW:
+        # This exact Actions permission requests a short-lived identity at run time.
+        scan = re.sub(r"(?m)^      id-token:[ ]write$", "", text, count=1)
+    if "\x00" in text or FORBIDDEN.search(scan):
         raise ValueError("Review possible private content in " + name)
     if name.startswith(f"src/{NAME}/") and name.endswith(".py"):
         _check_runtime(name, text)
@@ -156,7 +162,7 @@ def _reviewed_file(name):
 
 
 def repository_files(files):
-    """Include the Git-only templates without shipping them in either archive."""
+    """Include Git-only files, including the PyPI workflow, outside both archives."""
     extra = {name: _reviewed_file(name) for name in REPOSITORY_ONLY}
     combined = files | extra
     for name, data in extra.items():
