@@ -26,6 +26,17 @@ PROJECT_URLS = {
     "Source": REPOSITORY + "/tree/main",
     "Issues": REPOSITORY + "/issues",
 }
+# Project subset reviewed against https://pypi.org/classifiers/ before publishing.
+REVIEWED_CLASSIFIERS = {
+    "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Office/Business :: Office Suites",
+    "Topic :: Scientific/Engineering",
+}
 UPSTREAM_URLS = {
     "https://github.com/monozukuri-ai/ezdwg",
     "https://github.com/matplotlib/matplotlib",
@@ -187,6 +198,8 @@ def public_files():
     _check_attribution(files.get("LICENSE", b""), PROJECT.get("authors"))
     if PROJECT.get("urls") != PROJECT_URLS:
         raise ValueError("Review project URLs before building")
+    if not set(PROJECT["classifiers"]) <= REVIEWED_CLASSIFIERS:
+        raise ValueError("Review new classifiers against the PyPI classifier list")
     _check_description(files[PROJECT["readme"]], STEM)
     for name, data in files.items():
         if name.endswith(".md"):

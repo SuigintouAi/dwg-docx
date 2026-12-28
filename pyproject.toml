@@ -23,7 +23,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: Implementation :: CPython",
   "Topic :: Office/Business :: Office Suites",
-  "Topic :: Scientific/Engineering :: CAD",
+  "Topic :: Scientific/Engineering",
 ]
 
 [project.urls]

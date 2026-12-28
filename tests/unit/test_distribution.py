@@ -15,6 +15,12 @@ audit = runpy.run_path(str(ROOT / "scripts/check_distribution.py"))
 
 
 class DistributionTests(unittest.TestCase):
+    def test_unlisted_classifier_is_rejected_before_building(self):
+        invalid = [*audit["PROJECT"]["classifiers"], "Topic :: Scientific/Engineering :: CAD"]
+        with patch.dict(audit["PROJECT"], classifiers=invalid):
+            with self.assertRaisesRegex(ValueError, "classifiers"):
+                audit["public_files"]()
+
     def test_reviewed_project_urls(self):
         check = audit["_project_url_metadata"]
         links = audit["PROJECT"]["urls"]

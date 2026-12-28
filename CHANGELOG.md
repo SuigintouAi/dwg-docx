@@ -9,7 +9,7 @@
 ## 未发布
 
 - 首页改用英文快速入门，保留[完整中文指南](README.zh-CN.md)与作者寄语。新增[中英 API 参考](docs/api.md)和[公开文件索引](docs/files.md)。
-- 增加仅手动运行的 PyPI 发布流程，按固定的 SHA-256 核验 GitHub 上的两份 0.1.0 文件。运行库和依赖保持不变。
+- PyPI 首发流程仅手动运行，按 SHA-256 核验 GitHub 原附件和修正后的两个包。将 PyPI 未收录的 CAD 分类改为 `Topic :: Scientific/Engineering`。版本号、运行代码、依赖和 MIT 许可保持不变。
 
 ## 0.1.0 · 2026-12-28
 
