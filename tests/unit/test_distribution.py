@@ -1,5 +1,6 @@
 """Exercise the source tree's distribution checks without building or publishing."""
 
+import re
 import runpy
 import tarfile
 import tempfile
@@ -48,12 +49,33 @@ class DistributionTests(unittest.TestCase):
             with self.subTest(link=link), self.assertRaises(ValueError):
                 check(page, f"[link]({link})".encode(), {"LICENSE": b""})
 
+    def test_file_guide_covers_each_public_path_once(self):
+        files = audit["public_files"]()
+        guide = files["docs/files.md"].decode()
+        rows = re.findall(r"^\| \[`([^`]+)`\]\(([^)]+)\)", guide, re.MULTILINE)
+        prefix = audit["REPOSITORY"] + "/blob/main/"
+        expected = [(name, "../" + name) for name in files]
+        expected.extend((name, prefix + name) for name in audit["REPOSITORY_ONLY"])
+        self.assertCountEqual(rows, expected)
+
+    def test_file_guide_links_do_not_expand_package_links(self):
+        check = audit["_check_links"]
+        repo = audit["REPOSITORY"]
+        for name, path in (
+            ("docs/files.md", "/blob/main/" + audit["PUBLISH_WORKFLOW"]),
+            ("README.md", "/releases/tag/v0.1.0"),
+        ):
+            link = f"[link]({repo}{path})".encode()
+            check(name, link, {})
+            with self.assertRaises(ValueError):
+                check(audit["PROJECT"]["readme"], link, {})
+
     def test_feedback_and_credits(self):
         files = audit["public_files"]()
         template = ".github/ISSUE_TEMPLATE/usage.md"
         self.assertNotIn(template, files)
         self.assertIn(template, audit["REPOSITORY_ONLY"])
-        for name in ("README.md", "README.en.md", audit["PROJECT"]["readme"]):
+        for name in ("README.md", "README.en.md", "README.zh-CN.md", audit["PROJECT"]["readme"]):
             with self.subTest(page=name):
                 self.assertIn(audit["PROJECT_URLS"]["Issues"].encode(), files[name])
                 for link in audit["UPSTREAM_URLS"]:

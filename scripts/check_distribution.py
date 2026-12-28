@@ -225,6 +225,10 @@ def _check_description(data, stem):
 
 def _check_links(name, data, files):
     approved = set(PROJECT_URLS.values()) | UPSTREAM_URLS
+    if name in {"README.md", "README.en.md", "README.zh-CN.md"}:
+        approved.add(f"{REPOSITORY}/releases/tag/v0.1.0")
+    if name == "docs/files.md":
+        approved.update(f"{REPOSITORY}/blob/main/{path}" for path in REPOSITORY_ONLY)
     approved.update(
         f"{REPOSITORY}/blob/main/{path}"
         for path in files

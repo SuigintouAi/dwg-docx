@@ -6,7 +6,7 @@ Embed DWG drawings in DOCX files as native OLE objects with PNG previews, extrac
 
 只需一份 DWG，就能生成带预览的 DOCX。文档保留原图，提取时无需重新绘制。交互编辑需要能激活嵌入对象的桌面软件。
 
-[中文说明](https://github.com/SuigintouAi/dwg-docx) · [English guide](https://github.com/SuigintouAi/dwg-docx/blob/main/README.en.md) · [已知限制](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/known-issues.md) · [GitHub Issues](https://github.com/SuigintouAi/dwg-docx/issues)
+[中文说明](https://github.com/SuigintouAi/dwg-docx/blob/main/README.zh-CN.md) · [English guide](https://github.com/SuigintouAi/dwg-docx/blob/main/README.en.md) · [API](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/api.md) · [已知限制](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/known-issues.md) · [GitHub Issues](https://github.com/SuigintouAi/dwg-docx/issues)
 
 > **分享前检查原图。** 收件人可从 DOCX 中提取完整 DWG。预览里看不见的图层、姓名和文件属性可能仍在原图中。请先清理图纸副本，确认可对外提供，再嵌入。详见[交付前检查](https://github.com/SuigintouAi/dwg-docx/blob/main/SECURITY.md)。
 >

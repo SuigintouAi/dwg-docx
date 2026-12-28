@@ -8,6 +8,9 @@
 
 ## 未发布
 
+- 首页改用英文快速入门，保留[完整中文指南](README.zh-CN.md)与作者寄语。新增[中英 API 参考](docs/api.md)和[公开文件索引](docs/files.md)。
+- 增加仅手动运行的 PyPI 发布流程，按固定的 SHA-256 核验 GitHub 上的两份 0.1.0 文件。运行库和依赖保持不变。
+
 ## 0.1.0 · 2026-12-28
 
 首个 GitHub 公开版本。支持在 Windows x64、CPython 3.12 中新建文档、插入和枚举内嵌图纸、提取 DWG、调整显示尺寸。安装包见本仓库的 Releases。使用前请阅读[兼容范围](docs/compatibility.md)和[图纸交付提醒](SECURITY.md)。

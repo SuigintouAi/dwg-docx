@@ -1,12 +1,12 @@
 # dwg-docx
 
-[简体中文](README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
+[Home](README.md) · [简体中文](README.zh-CN.md) · [API](docs/api.md) · [File guide](docs/files.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
 **Windows x64 · CPython 3.12 · dwg-docx 0.1.0**
 
 Embed a DWG drawing as a native AutoCAD OLE object in a DOCX document. Readers see a generated PNG preview and can recover the embedded drawing. All five Python operations work without Word or AutoCAD. Interactive editing requires desktop software that can activate the object.
 
-For a local install, download `dwg_docx-0.1.0-py3-none-any.whl` from **Releases** under `v0.1.0` and follow the [installation instructions](docs/package.md). This version is not on PyPI.
+For a local install, download `dwg_docx-0.1.0-py3-none-any.whl` from [GitHub Releases](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0) and follow the [installation instructions](docs/package.md). This version is not on PyPI.
 
 > **Check the drawing before sharing the document.** Recipients can extract the entire DWG. Hidden layers, names in the title block and file properties may survive even when they are absent from the preview. Remove sensitive material from a copy and confirm you can share the complete drawing before embedding it. [How to check the final document](SECURITY.md)
 
