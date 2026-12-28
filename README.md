@@ -1,6 +1,6 @@
 # dwg-docx
 
-[简体中文](README.zh-CN.md) · [作者寄语](#作者寄语) · [English guide](README.en.md) · [API](docs/api.md) · [File guide / 文件索引](docs/files.md) · [Downloads](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0)
+[简体中文](README.zh-CN.md) · [作者寄语](#作者寄语) · [English guide](README.en.md) · [API](docs/api.md) · [File guide / 文件索引](docs/files.md) · [PyPI](https://pypi.org/project/dwg-docx/0.1.0/) · [Downloads](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0)
 
 **Embed a DWG in a DOCX report and get the original drawing back.** Readers see a PNG preview. The next person editing the drawing can extract the DWG from the same file.
 
@@ -8,15 +8,46 @@
 
 All five Python operations work without Word or AutoCAD. Double-click editing requires a desktop application that can activate the embedded AutoCAD object.
 
+<details>
+<summary><strong>What does each file do? · 根目录文件和文件夹说明</strong></summary>
+
+| Path | Purpose | 用途 |
+| --- | --- | --- |
+| [`README.md`](README.md) | Install the package and try a round trip | 安装并验证原图能否取回 |
+| [`README.zh-CN.md`](README.zh-CN.md) | Chinese guide with paragraphs, tables and error handling | 中文指南，含定位插入和异常处理 |
+| [`README.en.md`](README.en.md) | Run all five operations on a sample drawing | 用自制样图练习五个操作 |
+| `examples/` | [Generate a drawing](examples/make_sample.py) and try the command-line examples | 生成样图，运行示例 |
+| `docs/` | [API reference](docs/api.md), compatibility and diagnostics | 查接口、兼容范围和错误原因 |
+| `src/` | [Library entry point](src/dwg_docx/__init__.py), DOCX editing and drawing previews | 运行库入口、文档操作与预览 |
+| `tests/` | [Round-trip tests](tests/integration/test_roundtrip.py) and checks for invalid inputs | 验证原图一致性和异常输入处理 |
+| `scripts/` | [Environment setup](scripts/setup.ps1), verification and package checks | 配置开发环境、快检与发行检查 |
+| `requirements/` | [Pinned versions](requirements/baseline.txt) for repeatable tests | 复现实测环境所用的依赖版本 |
+| [`pyproject.toml`](pyproject.toml) | Python version, dependencies and build settings | Python 版本、运行依赖与构建设置 |
+| [`MANIFEST.in`](MANIFEST.in) | Files that go into a source distribution | 源码发行包文件清单 |
+| [`CHANGELOG.md`](CHANGELOG.md) | Changes by release | 版本变化 |
+| [`ROADMAP.md`](ROADMAP.md) | Planned work and validation goals | 开发计划与验证目标 |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Report a bug or propose a change | 反馈问题与提交改动 |
+| [`SECURITY.md`](SECURITY.md) | Check what a recipient can recover | 交付前检查图纸中可被取回的信息 |
+| [`LICENSE`](LICENSE) | MIT terms for reuse and redistribution | MIT 授权与再分发条件 |
+| `.github/` | Issue templates and manual publishing | 问题模板与手动发布流程 |
+| `.gitattributes` | Line endings and binary file handling | 统一文本换行和二进制文件处理 |
+| `.gitignore` | Files Git should leave out of commits | 忽略本地环境和生成文件 |
+
+[All files, grouped by task · 逐个文件查看用途与源码](docs/files.md)
+
+</details>
+
 ## Install
 
-Download `dwg_docx-0.1.0-py3-none-any.whl` from [GitHub Releases](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0). In PowerShell, use a 64-bit Python 3.12 installation. The wheel contains the library and pip retrieves its dependencies.
+With 64-bit CPython 3.12 on Windows, install [dwg-docx from PyPI](https://pypi.org/project/dwg-docx/0.1.0/) in a fresh environment.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\dwg_docx-0.1.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install dwg-docx==0.1.0
 .\.venv\Scripts\python.exe -m pip check
 ```
+
+For a [local installation](docs/package.md), download `dwg_docx-0.1.0-py3-none-any.whl`. The PyPI build corrects one package category from the [original GitHub release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0). The two builds have different [file hashes](CHANGELOG.md) and identical Python code.
 
 ## Try a round trip
 

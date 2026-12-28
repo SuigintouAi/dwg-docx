@@ -76,6 +76,14 @@ class DistributionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check(audit["PROJECT"]["readme"], link, {})
 
+    def test_readme_lists_each_root_entry_once(self):
+        files = audit["public_files"]()
+        names = set(files) | set(audit["REPOSITORY_ONLY"])
+        expected = {name.partition("/")[0] + ("/" if "/" in name else "") for name in names}
+        table = files["README.md"].decode().split("<details>", 1)[1].split("</details>", 1)[0]
+        rows = re.findall(r"^\| \[?`([^`]+)`", table, re.MULTILINE)
+        self.assertCountEqual(rows, expected)
+
     def test_feedback_and_credits(self):
         files = audit["public_files"]()
         template = ".github/ISSUE_TEMPLATE/usage.md"
