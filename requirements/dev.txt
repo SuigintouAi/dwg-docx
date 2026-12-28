@@ -1,0 +1,4 @@
+-r baseline.txt
+setuptools==75.8.2
+wheel==0.45.1
+ruff==0.15.16
