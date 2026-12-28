@@ -9,11 +9,24 @@
 ## 未发布
 
 - 首页改用英文快速入门，保留[完整中文指南](README.zh-CN.md)与作者寄语。新增[中英 API 参考](docs/api.md)和[公开文件索引](docs/files.md)。
-- PyPI 首发流程仅手动运行，按 SHA-256 核验 GitHub 原附件和修正后的两个包。将 PyPI 未收录的 CAD 分类改为 `Topic :: Scientific/Engineering`。版本号、运行代码、依赖和 MIT 许可保持不变。
+- README 增加根目录用途速查和 PyPI 安装步骤。发行检查对新增的 PyPI 分类要求先行复核。
 
 ## 0.1.0 · 2026-12-28
 
 首个 GitHub 公开版本。支持在 Windows x64、CPython 3.12 中新建文档、插入和枚举内嵌图纸、提取 DWG、调整显示尺寸。安装包见本仓库的 Releases。使用前请阅读[兼容范围](docs/compatibility.md)和[图纸交付提醒](SECURITY.md)。
+
+### PyPI 0.1.0 · 2026-12-28
+
+[PyPI 项目页](https://pypi.org/project/dwg-docx/0.1.0/) · [安装说明](docs/package.md) · [原始 GitHub 发行版](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0)
+
+PyPI 首发流程仅手动运行，按 SHA-256 核验 GitHub 原附件和修正后的两个包。将 PyPI 未收录的 CAD 分类改为 `Topic :: Scientific/Engineering`。版本号、运行代码、依赖和 MIT 许可保持不变。 GitHub 原标签和附件保留。安装时请按下载来源核对 SHA-256。
+
+| 来源 / Source | 文件 / File | SHA-256 |
+| --- | --- | --- |
+| PyPI | `dwg_docx-0.1.0-py3-none-any.whl` | `5242bbe560a6ef8dc04dc45c3c909d6b27525149c197fb4d9b3bbd57a8f81033` |
+| PyPI | `dwg_docx-0.1.0.tar.gz` | `0ebc201aec21d1b1562b6dc73546c81771a91f665e350d6a71366bab96bce823` |
+| GitHub | `dwg_docx-0.1.0-py3-none-any.whl` | `6d6b39b1423c5e38573cb6e6f74005aefedfe7f6e403cb383b1a0a8a670733ed` |
+| GitHub | `dwg_docx-0.1.0.tar.gz` | `2daf53c92f11a8158d7e15910de2ef371dacbac05b794a0ab4c245cae083ddcf` |
 
 ### 2026-12-28 · P11.5 公开说明与反馈
 

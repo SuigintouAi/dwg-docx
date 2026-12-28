@@ -48,7 +48,7 @@ P11.5 完善中英文说明、图纸交付提醒、反馈模板及 PyPI 项目�
 
 P12.0 通过 GitHub 发布 `v0.1.0` 源码、wheel 和源码发行包。
 
-P12.1 增加英文快速入门、[中文指南](README.zh-CN.md)、[接口速查](docs/api.md)和[文件索引](docs/files.md)。首次 PyPI 发布沿用 GitHub 上的两份 0.1.0 文件，由维护者手动触发并核对文件摘要。
+P12.1 增加英文快速入门、[中文指南](README.zh-CN.md)、[接口速查](docs/api.md)和[文件索引](docs/files.md)。[0.1.0 已在 PyPI 发布](https://pypi.org/project/dwg-docx/0.1.0/)，两份发行包均在 Windows x64 上从官方索引安装验证。PyPI 包修正了一项分类，GitHub 首发附件原样保留。
 
 ## 走向 1.0
 

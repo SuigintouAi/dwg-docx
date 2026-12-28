@@ -16,7 +16,7 @@
 
 ## P11 已确认的发行决定
 
-- 分发名为 `dwg-docx`，导入名为 `dwg_docx`。P11.0 只读查询时未见同名项目。未注册或占用名称，最终可用性取决于 [PyPI 命名规则](https://docs.pypi.org/project-management/choosing-a-name/)。
+- 分发名为 `dwg-docx`，导入名为 `dwg_docx`。[PyPI 0.1.0](https://pypi.org/project/dwg-docx/0.1.0/) 通过 GitHub 可信发布上架，绑定限定为本仓库的 `publish-pypi.yml` 和 `pypi` 环境。新版本由维护者手动决定。
 - 项目采用 [MIT 许可证](../LICENSE)，以 GitHub 用户名 SuigintouAi 署名。源码和 wheel 均附带许可文本。上游许可单列于[依赖说明](dependencies.md)。
 
 ## P8 的可调整实现选择
