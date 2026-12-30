@@ -2,6 +2,10 @@
 
 [Home](../README.md) · [中文指南](../README.zh-CN.md) · [API](api.md) · [Architecture · 运行流程](architecture.md)
 
+GitHub shows the last commit that touched each path. Several rows can share a commit title. Use the **Purpose** column here to see what each file does.
+
+GitHub 文件列表中间那一列显示最近一次改动该路径的提交标题。同一笔提交改过多个文件，它们就会显示同一句话。想找某个文件的用途，直接看下面各表的**作用**一栏。
+
 ## Where to start · 先看哪里
 
 | Task · 任务 | Reading order · 建议阅读顺序 |
@@ -145,4 +149,4 @@ Each row below links to a public file. The wheel installs the library under `dwg
 | [`.github/ISSUE_TEMPLATE/feature_request.md`](https://github.com/SuigintouAi/dwg-docx/blob/main/.github/ISSUE_TEMPLATE/feature_request.md) | Describe an unmet need and expected result | 说明使用场景、困难及期望结果 |
 | [`.github/ISSUE_TEMPLATE/usage.md`](https://github.com/SuigintouAi/dwg-docx/blob/main/.github/ISSUE_TEMPLATE/usage.md) | Invite a short, voluntary account of how the library helped | 自愿分享使用经历 |
 | [`.github/PULL_REQUEST_TEMPLATE.md`](https://github.com/SuigintouAi/dwg-docx/blob/main/.github/PULL_REQUEST_TEMPLATE.md) | Describe a proposed change and its verification | 说明改动目的与复验情况 |
-| [`.github/workflows/publish-pypi.yml`](https://github.com/SuigintouAi/dwg-docx/blob/main/.github/workflows/publish-pypi.yml) | Check both release files, correct the classifier and verify both PyPI archives | 手动校验首发附件，修正分类并核对两份 PyPI 文件 |
+| [`.github/workflows/publish-pypi.yml`](https://github.com/SuigintouAi/dwg-docx/blob/main/.github/workflows/publish-pypi.yml) | Verify the two wheels and source archive, refresh the documentation and check all three PyPI files before manual publication | 核对两个 wheel 和源码包，更新包内说明，复核三个文件后手动发布到 PyPI |

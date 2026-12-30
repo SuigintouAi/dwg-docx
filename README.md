@@ -1,6 +1,8 @@
 # dwg-docx
 
-[简体中文](README.zh-CN.md) · [作者寄语](#作者寄语) · [English guide](README.en.md) · [API](docs/api.md) · [File guide / 文件索引](docs/files.md) · [PyPI](https://pypi.org/project/dwg-docx/) · [Downloads](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0)
+[English guide](README.en.md) · [简体中文](README.zh-CN.md) · [API](docs/api.md) · [PyPI](https://pypi.org/project/dwg-docx/) · [GitHub Release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0)
+
+**把 DWG 插进报告，打开就能看图，接手修改时还能取回原图。** [中文安装与示例](README.zh-CN.md) · [每个文件是做什么的](docs/files.md) · [作者寄语](#作者寄语)
 
 **Embed a DWG in a DOCX report and get the original drawing back.** Readers see a PNG preview. The next person editing the drawing can extract the DWG from the same file.
 
@@ -9,6 +11,8 @@
 **Windows x64 · Linux x86-64 (glibc 2.28+) · CPython 3.12** · [MIT code](LICENSE) · [OFL 1.1 font](FONT-LICENSE.txt)
 
 All five Python operations work without Word or AutoCAD. Double-click editing requires a desktop application that can activate the embedded AutoCAD object.
+
+[Browse the repository by task](docs/files.md) · [按用途查找源码、示例和测试](docs/files.md)
 
 <details>
 <summary><strong>What does each file do? · 根目录文件和文件夹说明</strong></summary>
@@ -43,7 +47,7 @@ All five Python operations work without Word or AutoCAD. Double-click editing re
 
 ## Install
 
-Use a fresh 64-bit CPython 3.12 environment. The wheels include the Rust writer. No compiler or pywin32 is needed.
+Use a fresh 64-bit CPython 3.12 environment. The wheels include the Rust writer. No compiler or pywin32 is needed. [Why do the GitHub and PyPI checksums differ?](CHANGELOG.md#packages-020)
 
 Windows PowerShell
 
@@ -115,7 +119,7 @@ Thanks to the [Noto CJK](https://github.com/notofonts/noto-cjk) project for the 
 
 Special thanks to the [ezdwg](https://github.com/monozukuri-ai/ezdwg) contributors. Your work makes it possible for dwg-docx to read DWG entities and draw previews.
 
-Thank you also to everyone who contributes to [Matplotlib](https://github.com/matplotlib/matplotlib), [NumPy](https://github.com/numpy/numpy), [Pillow](https://github.com/python-pillow/Pillow), [lxml](https://github.com/lxml/lxml), [olefile](https://github.com/decalage2/olefile) and [pywin32](https://github.com/mhammond/pywin32). I couldn't have built this little tool without the work you've shared.
+Thank you also to everyone who contributes to [Matplotlib](https://github.com/matplotlib/matplotlib), [NumPy](https://github.com/numpy/numpy), [Pillow](https://github.com/python-pillow/Pillow), [lxml](https://github.com/lxml/lxml), [olefile](https://github.com/decalage2/olefile) and [pywin32](https://github.com/mhammond/pywin32), which powered the original Windows writer. I couldn't have built this little tool without the work you've shared.
 
 Thanks to [cfb](https://github.com/mdsteele/rust-cfb) and [PyO3](https://github.com/PyO3/pyo3) for making the cross-platform writer possible.
 

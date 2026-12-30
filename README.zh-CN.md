@@ -1,8 +1,8 @@
 # dwg-docx
 
-[English](README.md) · [五个操作](docs/api.md) · [逐个文件说明](docs/files.md) · [安装与完整示例](docs/package.md) · [兼容范围](docs/compatibility.md) · [反馈与贡献](CONTRIBUTING.md)
+[English](README.md) · [五个操作](docs/api.md) · [逐个文件说明](docs/files.md) · [安装与完整示例](docs/package.md#简体中文) · [兼容范围](docs/compatibility.md) · [反馈与贡献](CONTRIBUTING.md)
 
-> 现在可以在无桌面的 Linux 服务器上批量生成报告，再拿到 Windows 上打开。两端共用内置 Rust 写入器。见[离线部署与迁移](docs/writer.md)和[固定行高与临界分页](docs/sizing.md#layout)。
+> 现在可以在无桌面的 Linux 服务器上批量生成报告，再拿到 Windows 上打开。两端共用内置 Rust 写入器。见[离线部署与迁移](docs/writer.md#简体中文)和[固定行高与临界分页](docs/sizing.md#layout)。
 
 **dwg-docx 0.2.0** · Windows x64 · Linux x86-64 · CPython 3.12 · [MIT 代码](LICENSE) · [OFL 1.1 字体](FONT-LICENSE.txt) · [PyPI](https://pypi.org/project/dwg-docx/)
 
@@ -10,7 +10,7 @@
 
 ## 从 PyPI 安装
 
-使用 64 位 CPython 3.12 和新建的虚拟环境。安装预编译 wheel 无需 Rust 工具链或 pywin32。
+使用 64 位 CPython 3.12 和新建的虚拟环境。安装预编译 wheel 无需 Rust 工具链或 pywin32。[为什么 GitHub 和 PyPI 上同名文件的校验值不同？](CHANGELOG.md#packages-020)
 
 Windows PowerShell
 
@@ -36,7 +36,7 @@ python3.12 -m venv .venv
 
 > **分享文档前，请先检查原图。** 收件人可以从 DOCX 中提取完整的 DWG。即使预览里看不到，隐藏图层、图框里的姓名和文件属性等信息也可能保留在原图中。请先在副本里清除不宜外发的内容，确认有权分享整份图纸，再嵌入文档。[如何检查交付文件](SECURITY.md)
 
-初次使用可先看[安装及五个操作的完整示例](docs/package.md)。如果手边没有 DWG，可从[源码示例](#从源码运行)生成测试图。
+初次使用可先看[安装及五个操作的完整示例](docs/package.md#简体中文)。如果手边没有 DWG，可从[源码示例](#从源码运行)生成测试图。
 
 ## 第一份文档
 
@@ -211,7 +211,7 @@ dwg-docx 可以免费商用，也可以用在闭源产品中，无需登记、�
 
 特别感谢 [ezdwg](https://github.com/monozukuri-ai/ezdwg) 的贡献者。借助你们的工作，dwg-docx 才能直接读取 DWG 图元并绘制预览。
 
-也感谢 [Matplotlib](https://github.com/matplotlib/matplotlib)、[NumPy](https://github.com/numpy/numpy)、[Pillow](https://github.com/python-pillow/Pillow)、[lxml](https://github.com/lxml/lxml)、[olefile](https://github.com/decalage2/olefile) 和 [pywin32](https://github.com/mhammond/pywin32) 的每一位贡献者。这个小工具能做出来，离不开你们分享的成果。
+也感谢 [Matplotlib](https://github.com/matplotlib/matplotlib)、[NumPy](https://github.com/numpy/numpy)、[Pillow](https://github.com/python-pillow/Pillow)、[lxml](https://github.com/lxml/lxml)、[olefile](https://github.com/decalage2/olefile) 的贡献者，也谢谢最初 Windows 版本用到的 [pywin32](https://github.com/mhammond/pywin32) 的贡献者。这个小工具能做出来，离不开你们分享的成果。
 
 跨平台写入使用了 [cfb](https://github.com/mdsteele/rust-cfb) 和 [PyO3](https://github.com/PyO3/pyo3)，感谢两个项目的维护者。
 

@@ -32,6 +32,8 @@ Already have a trusted `plate.dwg`? Save the Python example below as `demo.py` a
 
 > **Check the drawing before sharing the document.** Recipients can extract the entire DWG. Hidden layers, names in the title block and file properties may survive even when they are absent from the preview. Remove sensitive material from a copy and confirm you can share the complete drawing before embedding it. [How to check the final document](SECURITY.md)
 
+[Why do the GitHub and PyPI checksums differ?](CHANGELOG.md#packages-020)
+
 ## Run the example
 
 To run from source, start PowerShell in the source directory with 64-bit CPython 3.12 on your path. The setup script creates a project-local environment and installs pinned dependencies from your configured Python index.
@@ -109,6 +111,6 @@ Thanks to the [Noto CJK](https://github.com/notofonts/noto-cjk) project for the 
 
 Special thanks to the [ezdwg](https://github.com/monozukuri-ai/ezdwg) contributors. Your work makes it possible for dwg-docx to read DWG entities and draw previews.
 
-Thank you also to everyone who contributes to [Matplotlib](https://github.com/matplotlib/matplotlib), [NumPy](https://github.com/numpy/numpy), [Pillow](https://github.com/python-pillow/Pillow), [lxml](https://github.com/lxml/lxml), [olefile](https://github.com/decalage2/olefile) and [pywin32](https://github.com/mhammond/pywin32). I couldn't have built this little tool without the work you've shared.
+Thank you also to everyone who contributes to [Matplotlib](https://github.com/matplotlib/matplotlib), [NumPy](https://github.com/numpy/numpy), [Pillow](https://github.com/python-pillow/Pillow), [lxml](https://github.com/lxml/lxml), [olefile](https://github.com/decalage2/olefile) and [pywin32](https://github.com/mhammond/pywin32), which powered the original Windows writer. I couldn't have built this little tool without the work you've shared.
 
 Thanks to [cfb](https://github.com/mdsteele/rust-cfb) and [PyO3](https://github.com/PyO3/pyo3) for making the cross-platform writer possible.
