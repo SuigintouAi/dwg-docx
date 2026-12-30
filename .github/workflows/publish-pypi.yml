@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Enter dwg-docx==0.1.0 to publish the two verified classifier-corrected files
+        description: Enter dwg-docx==0.2.0 to publish the three verified GitHub release assets
         required: true
         type: string
 
@@ -21,85 +21,30 @@ jobs:
       github.ref == 'refs/heads/main' &&
       github.actor == 'SuigintouAi' &&
       github.triggering_actor == 'SuigintouAi' &&
-      inputs.release == 'dwg-docx==0.1.0'
+      inputs.release == 'dwg-docx==0.2.0'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
       name: pypi
-      url: https://pypi.org/project/dwg-docx/0.1.0/
+      url: https://pypi.org/project/dwg-docx/0.2.0/
     permissions:
       id-token: write
     steps:
-      - name: Fetch and verify the two published v0.1.0 files
+      - name: Download and verify the three v0.2.0 release assets
         shell: bash
         run: |
           set -euo pipefail
-          base=https://github.com/SuigintouAi/dwg-docx/releases/download/v0.1.0
-          for file in dwg_docx-0.1.0-py3-none-any.whl dwg_docx-0.1.0.tar.gz; do
+          mkdir dist
+          cd dist
+          base=https://github.com/SuigintouAi/dwg-docx/releases/download/v0.2.0
+          for file in dwg_docx-0.2.0-cp312-abi3-manylinux_2_28_x86_64.whl dwg_docx-0.2.0-cp312-abi3-win_amd64.whl dwg_docx-0.2.0.tar.gz; do
             curl --fail --silent --show-error --location --retry 3 \
               --proto '=https' --proto-redir '=https' --output "$file" "$base/$file"
           done
           sha256sum --check --strict - <<'SUMS'
-          6d6b39b1423c5e38573cb6e6f74005aefedfe7f6e403cb383b1a0a8a670733ed  dwg_docx-0.1.0-py3-none-any.whl
-          2daf53c92f11a8158d7e15910de2ef371dacbac05b794a0ab4c245cae083ddcf  dwg_docx-0.1.0.tar.gz
-          SUMS
-
-      - name: Rebuild only the corrected 0.1.0 metadata and check both output hashes
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3.12 -I -B - <<'PY'
-          import base64
-          import gzip
-          import hashlib
-          import io
-          import tarfile
-          import zipfile
-          from pathlib import Path
-
-          old = b"Topic :: Scientific/Engineering :: CAD"
-          new = b"Topic :: Scientific/Engineering"
-
-          # Rebuild the reviewed release with only the approved classifier correction.
-          # Preserve archive member order and timestamps. Pin both final hashes below.
-          wheel = Path("dwg_docx-0.1.0-py3-none-any.whl")
-          source = Path("dwg_docx-0.1.0.tar.gz")
-          output = Path("dist")
-          output.mkdir()
-
-          def record_line(name, content):
-              digest = base64.urlsafe_b64encode(hashlib.sha256(content).digest()).rstrip(b"=")
-              return name.encode() + b",sha256=" + digest + b"," + str(len(content)).encode()
-
-          with zipfile.ZipFile(wheel) as src, zipfile.ZipFile(output / wheel, "x") as dst:
-              key = "dwg_docx-0.1.0.dist-info/METADATA"
-              before = src.read(key)
-              after = before.replace(old, new)
-              for member in src.infolist():
-                  data = src.read(member)
-                  if member.filename == key:
-                      data = after
-                  elif member.filename.endswith("/RECORD"):
-                      data = data.replace(record_line(key, before), record_line(key, after))
-                  dst.writestr(member, data)
-
-          with tarfile.open(source) as src, (output / source).open("xb") as raw:
-              with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as gz:
-                  with tarfile.open(mode="w", fileobj=gz) as dst:
-                      for member in src:
-                          if member.isdir():
-                              dst.addfile(member)
-                              continue
-                          data = src.extractfile(member).read()
-                          if member.name.endswith(("/PKG-INFO", "/pyproject.toml")):
-                              data = data.replace(old, new)
-                          member.size = len(data)
-                          dst.addfile(member, io.BytesIO(data))
-          PY
-          cd dist
-          sha256sum --check --strict - <<'SUMS'
-          5242bbe560a6ef8dc04dc45c3c909d6b27525149c197fb4d9b3bbd57a8f81033  dwg_docx-0.1.0-py3-none-any.whl
-          0ebc201aec21d1b1562b6dc73546c81771a91f665e350d6a71366bab96bce823  dwg_docx-0.1.0.tar.gz
+          baadbb89bb47ebec61520c59b29a6b5d25d30d690faa2b794bd29d3c60aa1b23  dwg_docx-0.2.0-cp312-abi3-manylinux_2_28_x86_64.whl
+          161b0a9429446584d4138e101e24c17d5d8e9cf132a4f0a37df8893c7a9113e3  dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
+          75827ffe3efa14a4c1fb4e5f5769e8d4e988d5fd7e81e5871c2a875e1febfbf1  dwg_docx-0.2.0.tar.gz
           SUMS
 
       - name: Publish verified distributions with PyPI Trusted Publishing
