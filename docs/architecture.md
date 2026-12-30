@@ -1,4 +1,18 @@
-# 库的工作方式
+# How the library works · 库的工作方式
+
+[English](#english) · [简体中文](#简体中文)
+
+## English
+
+1. Check the input size and destination. A new report starts with a minimal A4 template. For insertion, check the target paragraph first.
+2. Select the [writer](writer.md) and use the same DWG bytes in an isolated preview worker. Verify its PNG digest, canvas size and result.
+3. Build the [three OLE streams](ole-format.md) in memory with the same Rust extension on both platforms. Read them back before packaging. Windows native storage is a separate comparison tool.
+4. Resolve internal targets across the package, reserving even referenced names whose files are missing. Relationship IDs are local to their owning part. Insertion rewrites the main document, its relationships and the content types manifest. Other existing ZIP members retain their contents.
+5. Read back the new and existing objects in order. Verify the drawing data, preview and size before committing a temporary file without replacing an existing destination.
+
+Reading and extraction do not start desktop applications. Fitting only adjusts the target display box. A fit that changes nothing produces a byte-identical copy. See [output errors](diagnostics.md) for partial extraction and cleanup failures.
+
+## 简体中文
 
 ## 从 DWG 到文档
 
@@ -8,7 +22,7 @@
 4. `package.py` 核对根关系、唯一正文、类型清单和正文关系。0.2.0 分配文件名前一次性检查各部件的关系，按来源目录解析包内目标，避开已被引用的路径。关系 ID 只在所属部件内有效，分配正文 ID 时仍避开已有的正文引用。插入会重序列化主文档、主文档关系和内容类型清单，其他已有 ZIP 成员保持原始内容。
 5. 通过独立于生成器的读取逻辑核对新对象和已有图纸。插入位置可能让后续索引顺延，按原顺序核对已有图纸的对象信息、数据、预览及宽高。校验通过后才把结果写入同目录临时文件，再以禁止覆盖的方式发布。
 
-## 读取与适配
+### 读取与适配
 
 `list_drawings` 在内存中按文档顺序返回对象。lxml 和 olefile 解析文档及复合文件，Pillow 按需校验 PNG，不启动绘图进程。对没有预览节点的对象，枚举仍可返回空预览字段。已有预览引用损坏时枚举报错。
 
@@ -16,7 +30,7 @@
 
 `fit_drawings` 读取已有预览比例，调整目标 VML 样式，重读并核对各项信息及预期宽高。没有修改时，输出与输入文档逐字节相同。
 
-## 代码边界
+### 代码边界
 
 | 模块 | 可依赖的内容 |
 |---|---|
@@ -29,7 +43,7 @@
 
 库里没有报告编号、业务模板路径或桌面自动化。设计选择见 [决策记录](decisions.md)。
 
-## 预览子进程的分工
+### 预览子进程的分工
 
 P10.3 保留父进程的输入检查、120 秒时限、返回字段和 PNG 校验。子进程按以下顺序处理一张图。
 

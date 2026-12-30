@@ -1,23 +1,28 @@
-# 已验证的范围
+# Compatibility · 已验证的范围
 
-## 0.2.0 · Windows and headless Linux · Windows 与无桌面 Linux
+## 0.2.0 · Windows & Linux
+
+### English
 
 See the [deployment guide](writer.md) for Windows 11 x64 and headless Linux x86-64. Checks on Debian 12 slim used an isolated filesystem inside an offline Ubuntu VM. No system fonts were installed. Matplotlib includes DejaVu fonts, and the wheel supplies a limited Chinese fallback. The same drawings were also checked with a local full Chinese font. A successful round trip does not certify visual equivalence with AutoCAD.
 
-[部署指南](writer.md)列出 Windows 11 x64 和无桌面 Linux x86-64 的实测环境。Debian 12 slim 使用断网 Ubuntu 虚拟机内的隔离文件系统，未运行 Docker 守护进程。“无额外字体”表示无系统或用户字体，仍可用 Matplotlib 自带字体和本库的精简黑体。同一批输入另用完整中文字体对照。逐字节回提不代表预览与 AutoCAD 的显示完全相同。
-
 When a template has fixed row heights, check [font substitution and layout](writer.md#font-layout) on each target host. An existing embedded preview stays intact when fitted.
-
-模板使用固定行高时，请在每台目标机器核对[替代字体与版面](writer.md#font-layout)。适配已有对象只调整显示框，保留嵌入的预览。
 
 **Desktop evidence from 0.2.0rc2** · Word 16 and AutoCAD 2025 on Windows were used to edit copies made on both platforms. Two DWGs in four layouts on each platform gave eight successful edit, save, reopen and extraction checks. The added circle was present in the recovered drawing each time. A separate Word save and reopen check retained drawings and previews for 206 objects in 194 documents. See [layout limits](sizing.md#layout).
 
-**0.2.0rc2 实机记录** · 在 Windows 的 Word 16 和 AutoCAD 2025 中编辑两端生成件的副本。两张图、四种布局、两个生成平台共八次编辑，保存重开后均能从回提图纸读到新增圆。另有 194 份文档只做 Word 另存与重开，206 个对象的图纸和预览均保留。[版面仍需实测](sizing.md#layout)。
+### 简体中文
 
+[部署指南](writer.md)列出 Windows 11 x64 和无桌面 Linux x86-64 的实测环境。Debian 12 slim 使用断网 Ubuntu 虚拟机内的隔离文件系统，未运行 Docker 守护进程。“无额外字体”表示无系统或用户字体，仍可用 Matplotlib 自带字体和本库的精简黑体。同一批输入另用完整中文字体对照。逐字节回提不代表预览与 AutoCAD 的显示完全相同。
+
+模板使用固定行高时，请在每台目标机器核对[替代字体与版面](writer.md#font-layout-zh)。适配已有对象只调整显示框，保留嵌入的预览。
+
+**0.2.0rc2 实机记录** · 在 Windows 的 Word 16 和 AutoCAD 2025 中编辑两端生成件的副本。两张图、四种布局、两个生成平台共八次编辑，保存重开后均能从回提图纸读到新增圆。另有 194 份文档只做 Word 另存与重开，206 个对象的图纸和预览均保留。[版面仍需实测](sizing.md#layout)。
 
 ## Published Windows release and earlier tests · Windows 首版及早期实测
 
-| 项目 | 目前范围 | 尚待确认 |
+These historical records in Chinese cover the Windows-only first release and earlier tests. For the current platforms and limitations, use the [deployment guide](writer.md) and [known issues](known-issues.md).
+
+| 项目 | 当时验证的范围 | 当时尚待确认 |
 |---|---|---|
 | 操作系统 | Windows x64、CPython 3.12.7。候选版 `0.1.0rc1` 的 wheel 和源码包均在本机及未安装 Word 或 AutoCAD 的中文 Windows Server 2022 x64 虚拟机中通过离线测试 | 其他 Python 版本、ARM、其他系统 |
 | 图纸输入 | DWG 头 AC1027、AC1032，能正常解码的模型空间 | 其他版本、DXF、布局空间、外部参照及所有代理对象 |

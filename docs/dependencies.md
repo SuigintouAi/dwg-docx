@@ -1,4 +1,10 @@
-# 依赖来源与授权核对
+# Dependencies and licenses · 依赖来源与授权核对
+
+## English overview
+
+The current runtime and bundled font are described below. The Python library is MIT licensed. Keep the separate [font license](../FONT-LICENSE.txt) and [Rust dependency notices](../writer/THIRD_PARTY.txt) with the files they cover. The historical Windows review and its tool versions are documented separately in Chinese. pywin32 is no longer a runtime dependency.
+
+## 核对范围
 
 P11.0 针对 Windows x64、CPython 3.12 核对公开发行文件。表中链接指向固定版本的 PyPI 页面。版本以 [pyproject.toml](../pyproject.toml)、[运行及测试清单](../requirements/baseline.txt) 和 [开发清单](../requirements/dev.txt) 为准。
 

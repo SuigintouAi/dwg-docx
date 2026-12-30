@@ -1,4 +1,14 @@
-# 自动预览与字体
+# Preview and fonts · 自动预览与字体
+
+## English overview
+
+Check the reported `warnings` and `fonts` along with the actual PNG. A correct DWG round trip only verifies the recovered data. Inspect these details at the size that readers will see.
+
+- [Dimension readings](#dimension-readings) and [tiny labels](#tiny-dimensions) can affect the meaning of a report. Check symbols, decimal points and tolerances against the original.
+- [Blocks, text width and splines](#preview-accuracy) affect the shape and bounds. For `pattern-fill`, inspect spacing and holes. For `review-MULTILEADER`, check text, leaders and arrows.
+- Configure [local fonts](writer.md#font-layout) when substitution changes the result. A missing glyph can stop generation. An isolated worker renders one drawing at a time with a 120-second timeout. See [diagnostics](diagnostics.md) before retrying.
+
+## 预览与警告
 
 每次调用把输入字节写入独占临时目录，使用当前解释器以隔离模式运行单张渲染。120 秒超时后返回错误。子进程只为本次绘制设置 Matplotlib 缓存、字体和线程数。这个隔离主要用于控制副作用，不提供安全沙箱。
 

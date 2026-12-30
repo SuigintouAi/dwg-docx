@@ -1,4 +1,12 @@
-# 实验索引与证据强度
+# How the evidence was collected · 实验索引与证据强度
+
+## English overview
+
+An object visible during editing may disappear after saving. The key check was to close the report, reopen it and recover the intended change from the DWG. The experiments below trace this work in Chinese. The [bilingual development notes](../CHANGELOG.md#development) give the release context.
+
+To repeat the check, use a trusted synthetic drawing and a clean environment. Verify the package digest and import location. Give the generator only the DWG. Keep reference previews and expected results separate. Check relationships, streams, extracted bytes, preview, size and warnings independently. Then use a copy on a desktop to add a recognizable entity, save, close, reopen and extract again. Record the software versions and any failures. Only share synthetic examples cleared for publication.
+
+## 历史实验
 
 本页用于解释设计由来。历史实验程序、P8 独立包、未来发布包分开记账。
 

@@ -1,4 +1,22 @@
-# 一个 CAD 对象如何存进 DOCX
+# How a DWG is stored in a DOCX · 一个 CAD 对象如何存进 DOCX
+
+[English](#english) · [简体中文](#简体中文)
+
+## English
+
+In the main document, `w:object` pairs a VML shape with an `o:OLEObject` through `ShapeID`. Resolve both relationships from the document. Do not assume that an image and an attachment with matching numbers belong together.
+
+The library creates `AutoCAD.Drawing` objects with root CLSID `{0063BC47-A0C5-44BC-ACC3-50962CA5E9C2}`. Older documents can have versioned ProgIDs such as `.19` and `.25` and other CLSIDs. Reading checks the embedded type, ProgID, internal relationship and DWG stream together.
+
+| Root stream | Contents |
+| --- | --- |
+| `\x01Ole` | 20 bytes of native object flags |
+| `\x03ObjInfo` | 6 bytes of object information |
+| `Contents` | The complete original DWG bytes |
+
+The PNG preview is a separate document part. A desktop edit can replace it with a WMF. Extraction reads `Contents` directly. Compare an unedited DWG byte for byte. In one set of 113 historical saves, the root timestamp could change while all three streams stayed identical. After editing, reopen the copy and verify the intended change, preview and retained properties. Reading should never activate a desktop application. Direct calls to close an object through its raw OLE vtable caused a native crash in earlier experiments.
+
+## 简体中文
 
 Word 正文中的 `w:object` 同时包含一个 VML 形状和一个 `o:OLEObject`。前者的 `v:imagedata` 指向预览，后者引用复合文件。`ShapeID` 与 VML 形状 ID 配对。两个关系 ID 都要在正文关系表中解析，媒体名和附件名没有固定的对应编号。
 
@@ -12,7 +30,7 @@ Word 正文中的 `w:object` 同时包含一个 VML 形状和一个 `o:OLEObject
 
 初始预览作为 PNG 媒体部件存放在复合文件之外。CAD 回写后可能变成 WMF。回提时使用 `Contents`，无需重新构图，也不从预览反推原图。
 
-## 验收口径
+### 验收口径
 
 - 未编辑时，以流中的 DWG 与源文件逐字节相等为准。另验预览、关系、尺寸和已有对象。
 - 普通 Word 重存可能改变复合文件根目录时间戳。历史 113 份样本在普通重存后只有该时间字段变化，三条流相同。
