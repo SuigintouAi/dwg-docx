@@ -22,7 +22,7 @@ jobs:
       github.actor == 'SuigintouAi' &&
       github.triggering_actor == 'SuigintouAi' &&
       inputs.release == 'dwg-docx==0.2.0'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment:
       name: pypi
@@ -55,7 +55,11 @@ jobs:
           git -C docs-source fetch --quiet --no-tags --depth=1 https://github.com/SuigintouAi/dwg-docx.git "$GITHUB_SHA"
           git -C docs-source checkout --quiet --detach "$GITHUB_SHA"
           test "$(git -C docs-source rev-parse HEAD)" = "$GITHUB_SHA"
-          python3.12 -I -B - <<'PY'
+          # Use the hosted CPython 3.12 tool cache regardless of the OS default.
+          py=("$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin/python3.12)
+          test "${#py[@]}" -eq 1
+          test -x "${py[0]}"
+          "${py[0]}" -I -B - <<'PY'
           # Use the released code and native binaries verbatim. Only Markdown, the
           # long description and the wheel records are allowed to change.
           import base64
