@@ -1,59 +1,168 @@
-# 开发路线
+# Roadmap · 开发路线
 
-## 独立开发基线 · P8
+[Home · 首页](README.md) · [API · 接口](docs/api.md) · [Design decisions · 设计决策](docs/decisions.md) · [Development history · 开发历程](#history)
 
-0.1.0.dev0 为独立开发起点。保留 DWG 原图、自动 PNG、原生嵌入、已有文档的基本插入、对象枚举、提取与显示适配。P8 已在本机验证包内代码和历史样本。可从 [变更记录](CHANGELOG.md) 追溯早期阶段。
+## Why I started · 我为什么做这个库
 
-## P9 · 首版接口与文件安全
+I got tired of inserting CAD objects into inspection reports one page at a time. Sometimes I'd finish a drawing only to get an error when I tried to save it. I wanted to finish the drawings first, put them in the report, and know that whoever picked it up later could get them back.
 
-已完成 P9.0 至 P9.2。保留五个公开操作及其成功返回类型。文档边界、新增的失败行为与处理建议见 [兼容范围](docs/compatibility.md) 和 [错误诊断](docs/diagnostics.md)。
+以前写检测报告，一页一页地插 CAD 对象，真把我折腾得够呛。有时候图都画好了，结果一报错，没保存上。我就想，能不能先把图画完，再放进报告里？以后谁接手，谁就能从这份报告里把原图拿回去。
 
-1. **P9.0 接口审阅**　已复核定位参数、返回值、异常和输出策略。提取恢复的两项决定已记录在 [决策文档](docs/decisions.md)。
-2. **P9.1 文档边界**　已加入混合对象、跨表格、合并单元格、空运行、不同关系命名、带属性段落和不同预览类型的自制样例。拒绝歧义位置，核对非目标部件。同时落实损坏预览下的 DWG 提取及中途写入失败的进度报告。
-3. **P9.2 恢复与诊断**　已覆盖并发冲突、无效图纸、外部关系和文件大小边界。新增错误码、来源、图纸索引和缺字定位，校验渲染子进程输出。保留可继续生成时的警告。
+I still come back to three questions. **Is it easy to put the drawing in? Can the reader make out the dimensions? Can the next person get the DWG back?**
 
-完成条件为文档与实现一致、合成样例覆盖所有承诺、真实回归可解释、原件无变化。若只调整文字或文档，不重复运行大型基准。
+到现在，我最在意的还是这三件事。**图好不好放进去？读报告的人看不看得清标注？接手的人拿不拿得回原图？**
 
-## P10 · 安装与跨环境兼容性
+## Current status · 现在能做什么
 
-同一开发 wheel 已通过本机独立 Python 环境和未安装 Word 或 AutoCAD 的断网 Windows Server 2022 x64 虚拟机验收。两次 68 项公开测试通过，113 份图纸的 PNG、尺寸、警告和回提结果一致。两份报告插入和 17 组历史回写处理一致。两边均核对自制文字、嵌套块及模拟字体缺失，本机另完成示例、单图冷启动和 P9.2 对比。
+**0.1.0 · Windows x64 · CPython 3.12** · [Installation · 安装](README.md#install) · [Tested scope · 验证范围](docs/compatibility.md)
 
-实机文件兼容性复验已完成。113 份普通重存保留图纸和预览，7 次编辑均回提到修改，14 份尺寸适配副本均保留内容。Word 和 AutoCAD 仅用于验证文件，桌面工具自身的退出问题不作为库的开发任务或发布条件。
+All five operations run without Word or AutoCAD. For the preview, start with model space in an AC1027 or AC1032 DWG. The library works with embedded drawings in the body and tables of a conventional Transitional DOCX. Editing an object by double-clicking it still needs desktop software that can open it.
 
-P10.1 已完成图案、引线文字、颜色及部分块内图元改进。使用新 wheel 通过本机 82 项公开测试。[独立来源图纸](docs/compatibility.md#独立来源图纸)的生成与完整回提从 18/61 增至 47/61。原有组 113 份全部回提，2 份图案变化已单独核对。
+五个操作都不需要安装 Word 或 AutoCAD。生成预览时，使用 AC1027 或 AC1032 格式 DWG 的模型空间。文档处理范围是常规 Transitional DOCX 的正文和表格中的内嵌对象。要在文档里双击编辑图纸，仍需能打开该对象的桌面软件。
 
-P10.2 已完成尺寸标注、属性匹配、两点拟合样条和直线批量绘制改进。新 wheel 在本机通过 98 项公开测试。原组 113 份稳定指标未变，独立组 57/61 份生成并完整回提。
+| Python | What you can do | 能做什么 |
+| --- | --- | --- |
+| [`create_docx`](docs/api.md#create_docx) | Start a report with one DWG and a PNG preview | 用一张 DWG 新建报告，自动生成 PNG 预览 |
+| [`insert_dwg`](docs/api.md#insert_dwg) | Append a drawing or place it in an empty paragraph, including in a table | 追加图纸，或插入指定的正文、表格空段落 |
+| [`list_drawings`](docs/api.md#list_drawings) | Inspect embedded drawings in document order | 按文档顺序查看内嵌图纸 |
+| [`extract_dwgs`](docs/api.md#extract_dwgs) | Save the embedded DWGs to new files | 将内嵌 DWG 提取为新文件 |
+| [`fit_drawings`](docs/api.md#fit_drawings) | Shrink oversized display boxes after editing | 编辑后缩小过大的图纸显示框 |
 
-P10.3 完成渲染模块整理和分组回归。五个公开操作保持不变。新 wheel 在本机通过 106 项公开测试，两组结果与 P10.2 相同。下一步建议进入 P11，把以下预览问题保留为已知限制和维护事项。
+> **The next steps are open for discussion.** Linux support, a separate font check and a command-line tool have no scheduled release.
+>
+> **以下计划仍在讨论。** Linux 支持、独立字体预检和命令行工具都还没有确定发布版本或日期。
 
-- 优先核对过小或收窄的标注、复杂线型和箭头。剩余 4 份分别涉及模型空间、缺失块定义及无法确认的标注文字。保留现有失败保护。
-- 补充不同形状的样条、复杂填充和有可靠对照的文字图纸。分别复验既有回归与独立来源组，保留失败记录。
-- 如需优化批处理，单独测量进程启动成本与批量吞吐量。已核对固定版本的内部 API，其他依赖版本需分别验证。
+## Stability · 稳定性
 
-## P11 · 发布准备
+**Can I get the same drawing back?** Test clean installs across Windows, Python and dependency versions. For each combination, run all five operations. Compare unedited DWGs byte for byte and check the original report and unrelated objects. Test what happens when two jobs choose the same output name or a write stops halfway.
 
-P11.0 核对[上游依赖和字体处理](docs/dependencies.md)，按公开文件清单在新目录构建，在本机新环境验证安装。名称查询只确认当时的可见状态。
+**取回来的还是原来那张图吗？** 在不同 Windows、Python 和依赖版本组合下，从全新环境安装，复验五个操作。未经编辑的 DWG 要能逐字节取回，原报告和非目标对象要保持完整。还要检查两个任务同时写同一路径、写到一半中断时，哪些文件留了下来，调用方得到了什么提示。
 
-P11.1 确定分发名 `dwg-docx` 和 MIT 许可方案，完善[安装包说明](docs/package.md)、元数据与本机构建检查。
+**Can I trust the preview?** A DWG can survive intact even when a tolerance sign is hard to read. Compare dimensions, Chinese text, leaders, complex hatches and nested blocks with reference drawings. Keep separate counts of completed reports, warnings and refusals for the original and independent samples.
 
-P11.2 补齐 MIT 署名与两种包中的许可文件，准备中英文说明、示例预览、反馈模板和公开文件检查。
+**预览里的数值看得清吗？** 原图能完整取回，预览里的公差符号仍可能挤在一起。要对着原图看尺寸、中文、引线、复杂填充和嵌套块。原有图纸和独立来源图纸分组复验，分别记录成功数量、警告和拒绝生成的原因。
 
-P11.3 在本机和未安装 Word、AutoCAD 的 Windows Server 2022 环境离线复验 `0.1.0rc1` 的两种发行包。详见[验证范围](docs/compatibility.md)。
+## Compatibility · 兼容性
 
-P11.4 准备 `0.1.0`，复核公开文件、提交身份和发行包。
+**Could a Linux server generate the report overnight?** I'd like to be able to run the same workflow without a desktop. Here's how I'd test it.
 
-P11.5 完善中英文说明、图纸交付提醒、反馈模板及 PyPI 项目链接，重新构建与验证发行包。
+**能不能让 Linux 服务器在夜里把报告生成好？** 我希望这套流程放到没有桌面环境的服务器上也能跑。准备分三步验证。
 
-## P12 · 首次公开发布
+| Step · 步骤 | What to verify | 怎么验证 |
+| --- | --- | --- |
+| 1. Installation · 安装 | Identify Windows dependencies at install time and at runtime. Test listing, extraction, resizing, creation and insertion separately. | 梳理安装和运行时对 Windows 的依赖。枚举、提取、尺寸适配、新建和插入逐项验证，分别说明支持范围。 |
+| 2. [OLE storage · OLE 存储](docs/ole-format.md) | Try portable open-source writers first. Consider a small writer only if necessary. Check the structure and DWG with an independent reader, then open, edit, save, reopen and extract on Windows. | 优先试用跨平台开源组件，必要时再评估自行实现最小写入功能。用独立工具核对结构和 DWG，再到 Windows 上验证打开、编辑、保存、重开和回提。 |
+| 3. [Fonts · 字体](docs/decisions.md#font-check) | Test a minimal server installation, a user font folder and concurrent jobs with different font settings. Check the symbols that affect a reading first. | 测试系统字体很少、用户指定字体目录、多个任务同时使用不同字体配置的场景。先核对影响读数的符号。 |
 
-P12.0 通过 GitHub 发布 `v0.1.0` 源码、wheel 和源码发行包。
+## Future possibilities · 以后还想试试
 
-P12.1 增加英文快速入门、[中文指南](README.zh-CN.md)、[接口速查](docs/api.md)和[文件索引](docs/files.md)。[0.1.0 已在 PyPI 发布](https://pypi.org/project/dwg-docx/0.1.0/)，两份发行包均在 Windows x64 上从官方索引安装验证。PyPI 包修正了一项分类，GitHub 首发附件原样保留。
+A command-line tool might help people who run batches from scripts. If there's demand, it should call the same Python functions and report the same warnings. I'd measure startup time per drawing and throughput for a batch before changing how jobs run.
 
-## 走向 1.0
+如果你平时用脚本批量出报告，命令行工具（CLI）可能会方便些。真有这个需要，就复用现有 Python 接口和警告。批处理要不要优化，也先分别量一下单张图的启动时间和一批图的处理速度。
 
-先收集安装、集成和预览方面的反馈。优先处理影响数据完整性、非目标对象和关键标注的缺陷，验证依赖升级。公开接口稳定、支持范围内的严重问题已解决、用户能独立安装和复现示例后，再评估 1.0。已知预览限制应清楚说明，无法可靠生成时应给出警告或拒绝输出。
+For now the focus stays on DWG objects in DOCX. DXF, other CAD object types, general drawing queries and desktop automation are outside this plan. If you have a use case, [tell me what you're trying to do](CONTRIBUTING.md). Please keep work drawings, reports and private fonts off public issues.
 
-## 以后再议
+这阶段还是专心做好 DOCX 里的 DWG 对象。DXF、其他 CAD 对象、通用图纸信息查询和桌面自动化暂时放一放。如果你碰到了实际问题，欢迎[说说你的使用场景](CONTRIBUTING.md)。公开留言里请勿附上业务图纸、报告或私有字体。
 
-DXF、跨平台、其他 CAD OLE 格式、桌面程序集成分别立项。可以共享外围接口，不能把其他格式改扩展名后直接写入 DWG 数据流。
+## Road to 1.0 · 走向 1.0
+
+I'll consider 1.0 when someone can install the library and run the examples on a supported system without my help, and when the following checks hold up across upgrades.
+
+等到使用者在支持的环境里能自己装好、跑通示例，而且升级后下面几件事也经得住复验，我再考虑发布 1.0。
+
+- Public calls, return values and error handling are predictable.
+
+  公开接口、返回值和错误处理稳定，调用方能据此编写自动化流程。
+- Serious issues affecting drawings, unrelated objects or critical annotations have been resolved within the supported scope.
+
+  在支持范围内，影响原图、非目标对象或关键标注的严重问题已经解决。
+- [Known limitations](docs/known-issues.md) are documented. Users can tell when to check a preview and when the library will refuse to write a report.
+
+  [已知限制](docs/known-issues.md)写清楚了。用户知道什么时候要复核预览，什么时候库会拒绝输出。
+
+## Maintenance · 长期维护
+
+A reporting script may stay in use for years. After 1.0, I'll prioritize backward compatibility. If a breaking change becomes necessary, I'll aim to give advance notice, show how to migrate and leave time to switch. If a risk such as data loss calls for quicker action, I'll explain the exception and the upgrade steps.
+
+一套出报告的脚本，写好了可能一用就是好多年。到了 1.0 以后，我会优先保持向后兼容。确实需要做不兼容的改动时，我会尽量提前说明影响，给出迁移示例，留出过渡时间。遇到可能损坏数据等需要尽快处理的情况，也会说明为什么要破例、使用者该怎么升级。
+
+<a name="history"></a>
+
+## Development history · 开发历程
+
+I use labels like **P10.2** to find my way back to an experiment and its test results. **P13.0** is the working label for the stability and compatibility discussion above. For installable versions such as **0.1.0**, see the [changelog](CHANGELOG.md). Each result below belongs to the build and environment tested at the time.
+
+我给每段开发工作编了个号，比如 **P10.2**，方便回头找当时改了什么、怎么验的。**P13.0** 是这次讨论稳定性和兼容性用的编号。要找 **0.1.0** 这样的安装版本，或追溯更早的实验，可以看[变更记录](CHANGELOG.md)。下面的数字只对应当时测试的包和环境。
+
+### P8 · A standalone library · 独立开发起点
+
+The first standalone build, `0.1.0.dev0`, kept the complete DWG in a native OLE object and generated the PNG preview. Local checks covered the packaged code and existing samples, including basic insertion into an existing document, listing, extraction and display sizing.
+
+独立开发从 `0.1.0.dev0` 起步。把完整 DWG 存进原生 OLE 对象，自动生成 PNG 预览。本机用打包后的代码和已有样本验证了基本插入、枚举、提取与显示尺寸适配。
+
+### P9 · API and file safety · 接口与文件安全
+
+The five public operations and their success return types stayed the same. See [design decisions](docs/decisions.md), [supported documents](docs/compatibility.md) and [diagnostics](docs/diagnostics.md).
+
+保留五个公开操作及其成功返回类型。详见[设计决策](docs/decisions.md)、[文档范围](docs/compatibility.md)和[错误诊断](docs/diagnostics.md)。
+
+| Phase · 阶段 | What changed | 主要工作 |
+| --- | --- | --- |
+| P9.0 | Reviewed placement, return values, exceptions and output rules. Recorded two recovery decisions. | 复核定位参数、返回值、异常与输出策略，记录两项提取恢复决定。 |
+| P9.1 | Tested mixed objects, multiple tables, merged cells, empty runs, relationship names, paragraph properties and preview types. Rejected ambiguous targets and checked unrelated parts. Added recovery with broken previews and partial-write reporting. | 用自制文档覆盖混合对象、多表格、合并单元格、空运行、不同关系命名、段落属性和多种预览。拒绝歧义位置，核对非目标部件，支持预览损坏时回提及中途写入失败时报告进度。 |
+| P9.2 | Tested competing writes, invalid drawings, external relationships and size limits. Added error codes, source, drawing index and missing-character details. Validated renderer output and kept warnings for recoverable issues. | 覆盖并发冲突、无效图纸、外部关系和大小限制。新增错误码、来源、图纸索引和缺字定位，校验渲染子进程输出，保留可继续生成时的警告。 |
+
+Checks covered documented behavior with synthetic cases, explained differences on real samples and verified that inputs stayed intact. Text-only edits did not require another large benchmark.
+
+用自制样例核对文档承诺和实际行为，解释真实样本的回归差异，检查原件有无变化。只调整文字或文档时，不重复运行大型基准。
+
+### P10 · Installation and editing · 安装与实机编辑
+
+**Offline tests.** The same development wheel passed 68 public tests in a fresh local environment and an offline Windows Server 2022 x64 VM without Word or AutoCAD. Both runs agreed on PNGs, sizes, warnings and recovered bytes for 113 drawings, insertions into two reports and processing of 17 previously edited documents. Both covered synthetic text, nested blocks and simulated missing fonts. Local checks also covered examples, cold starts and a comparison with P9.2.
+
+**离线验收。** 同一开发 wheel 在本机独立环境和未安装 Word、AutoCAD 的断网 Windows Server 2022 x64 虚拟机上各通过 68 项公开测试。两边 113 份图纸的 PNG、尺寸、警告、原图回提结果一致，两份报告插入和 17 组历史回写文件的处理结果也一致。两边均检查自制文字、嵌套块和模拟字体缺失，本机另跑了示例、单图冷启动及 P9.2 对比。
+
+**Desktop.** Ordinary saves preserved all 113 drawings and previews. All 7 edited copies contained the change after saving, reopening and extracting. All 14 resized copies retained their contents. One displayed width in Word was 0.5 pt above the requested limit.
+
+**实机复验。** 普通重存保留了全部 113 份图纸和预览。7 次编辑保存后，重开文档并回提都能看到修改。14 份尺寸适配副本均保留内容，其中一份在 Word 里实测宽度比要求多 0.5 磅。
+
+Word and AutoCAD were used to check file compatibility. The [desktop shutdown issue](docs/known-issues.md) was recorded separately and did not block the library release.
+
+Word 和 AutoCAD 只用于验证文件兼容性。试验中遇到的[桌面软件退出问题](docs/known-issues.md)单独记录，未作为库的发布条件。
+
+### P10.1–P10.3 · Preview work · 预览改进
+
+Each row reports local tests of a development wheel. A successful round trip means the DOCX was created and the extracted DWG matched the input byte for byte. Preview accuracy was reviewed separately. The [independent set](docs/compatibility.md) started at 18/61 in P10.
+
+下表是各阶段开发 wheel 的本机结果。“往返成功”指生成 DOCX 后，取回的 DWG 与输入逐字节一致。预览准确性另行核对。[独立来源组](docs/compatibility.md)在 P10 的起点是 18/61。
+
+| Phase · 阶段 | Changes · 改动 | Tests passed · 通过测试 | Original · 原组往返 | Independent · 独立组往返 |
+| --- | --- | ---: | ---: | ---: |
+| P10.1 | Hatches, leader text, colors and entities in blocks · 图案填充、引线文字、颜色和部分块内图元 | 82 | 113/113 | 47/61 |
+| P10.2 | Dimensions, attribute matching, two-point fit splines and batched lines · 尺寸标注、属性匹配、两点拟合样条和直线批量绘制 | 98 | 113/113 | 57/61 |
+| P10.3 | Renderer cleanup and separate regression runs, same five operations · 整理渲染模块、分组回归，保留五个操作 | 106 | 113/113 | 57/61 |
+
+Two hatch changes in the original set were reviewed in P10.1. The results for that set held steady in P10.2, and both sets matched again in P10.3. Four drawings still failed safely because of missing model-space geometry, a missing block definition or uncertain dimension text.
+
+P10.1 单独核对了原组两份图案变化。P10.2 原组稳定指标未变，P10.3 两组结果均与 P10.2 一致。仍有 4 份因未读出模型空间图元、缺失块定义或无法确认标注文字而拒绝输出。
+
+Remaining checks include small or compressed labels, arrows, complex line types and more reference drawings for splines, hatches and text. Some calls rely on internal APIs in pinned dependencies. Upgrades need their own checks.
+
+仍需核对过小或收窄的标注、箭头和复杂线型，补充不同形状的样条、复杂填充和有可靠对照的文字图纸。部分调用依赖固定版本的内部接口，升级时要单独复验。
+
+### P11 · Preparing the first release · 首发准备
+
+| Phase · 阶段 | Work completed | 完成的工作 |
+| --- | --- | --- |
+| P11.0 | Reviewed [dependencies and fonts](docs/dependencies.md), built from the public file list in a fresh directory and tested a clean install. The name check was a snapshot. | 核对[依赖和字体](docs/dependencies.md)，按公开清单在新目录构建并验证全新安装。包名查询只反映当时状态。 |
+| P11.1 | Chose `dwg-docx` and MIT. Updated the [package guide](docs/package.md), metadata and local build checks. | 确定分发名 `dwg-docx` 和 MIT 许可，完善[安装包说明](docs/package.md)、元数据与本机构建检查。 |
+| P11.2 | Added attribution and license files to both packages. Prepared bilingual guides, a sample preview, feedback templates and file checks. | 补齐署名和两种包中的许可文件，准备中英文说明、示例预览、反馈模板和公开文件检查。 |
+| P11.3 | Tested the `0.1.0rc1` wheel and source distribution offline, locally and on Windows Server 2022 without Word or AutoCAD. | 在本机和未安装 Word、AutoCAD 的 Windows Server 2022 上，离线复验 `0.1.0rc1` 的 wheel 和源码发行包。 |
+| P11.4 | Prepared `0.1.0` and reviewed public files, commit identity and packages. | 准备 `0.1.0`，复核公开文件、提交身份与发行包。 |
+| P11.5 | Revised both guides, sharing advice, feedback templates and PyPI links. Rebuilt and checked both packages. | 完善双语说明、图纸交付提醒、反馈模板和 PyPI 链接，重新构建并验证两种包。 |
+
+### P12 · First public release · 首次公开发布
+
+**P12.0** published the source, wheel and source distribution on GitHub as `v0.1.0`. **P12.1** added the [English walkthrough](README.en.md), [Chinese guide](README.zh-CN.md), [API reference](docs/api.md) and [file guide](docs/files.md). Both [PyPI 0.1.0](https://pypi.org/project/dwg-docx/0.1.0/) packages were installed from PyPI on Windows x64. The PyPI builds corrected one classifier. The original GitHub files remain available with [different checksums](CHANGELOG.md).
+
+**P12.0** 在 GitHub 发布 `v0.1.0` 源码、wheel 和源码发行包。**P12.1** 补充[英文快速入门](README.en.md)、[中文指南](README.zh-CN.md)、[接口速查](docs/api.md)和[文件索引](docs/files.md)。[PyPI 0.1.0](https://pypi.org/project/dwg-docx/0.1.0/) 的两种包均在 Windows x64 上从官方索引安装验证。PyPI 包修正了一项分类，GitHub 首发附件原样保留，二者的[校验值不同](CHANGELOG.md)。
