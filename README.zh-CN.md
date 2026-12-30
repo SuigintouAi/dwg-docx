@@ -2,23 +2,37 @@
 
 [English](README.md) · [五个操作](docs/api.md) · [逐个文件说明](docs/files.md) · [安装与完整示例](docs/package.md) · [兼容范围](docs/compatibility.md) · [反馈与贡献](CONTRIBUTING.md)
 
-**dwg-docx 0.1.0** · Windows x64 · CPython 3.12 · MIT · [PyPI](https://pypi.org/project/dwg-docx/0.1.0/)
+> 现在可以在无桌面的 Linux 服务器上批量生成报告，再拿到 Windows 上打开。两端共用内置 Rust 写入器。见[离线部署与迁移](docs/writer.md)和[固定行高与临界分页](docs/sizing.md#layout)。
+
+**dwg-docx 0.2.0** · Windows x64 · Linux x86-64 · CPython 3.12 · [MIT 代码](LICENSE) · [OFL 1.1 字体](FONT-LICENSE.txt) · [PyPI](https://pypi.org/project/dwg-docx/)
 
 **把 DWG 嵌入 DOCX，自动生成预览，随时取回原图。** 可以新建文档，也可以把图纸插入已有文档的空段落。五个操作都无需安装 Word 或 AutoCAD。双击编辑嵌入对象时才需要能激活该对象的桌面软件。
 
 ## 从 PyPI 安装
 
-在 Windows PowerShell 中使用 64 位 CPython 3.12，依次运行下面三行。
+使用 64 位 CPython 3.12 和新建的虚拟环境。安装预编译 wheel 无需 Rust 工具链或 pywin32。
+
+Windows PowerShell
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install dwg-docx==0.1.0
+.\.venv\Scripts\python.exe -m pip install dwg-docx==0.2.0 --only-binary=:all:
 .\.venv\Scripts\python.exe -m pip check
 ```
 
+Linux x86-64 · glibc 2.28+
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install dwg-docx==0.2.0 --only-binary=:all:
+.venv/bin/python -m pip check
+```
+
+在 Linux 上运行下文的 Python 示例时，将解释器路径换为 `.venv/bin/python`。
+
 有图纸时，把下面的[第一份文档](#第一份文档)示例保存为 `demo.py`，与 `drawing.dwg` 放在当前目录，再运行 `.\.venv\Scripts\python.exe demo.py`。也可以[从本地安装包运行](#从本地安装包运行)或[从源码生成样图](#从源码运行)。
 
-PyPI 上的 0.1.0 修正了 [GitHub 首发包](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0)的一个分类，运行代码和依赖一致。[核对各自的文件摘要](CHANGELOG.md)。
+如果模板的行高是固定的，请给段落和单元格边距留出空间。编辑后重新检查图纸、下一行文字和页码。
 
 > **分享文档前，请先检查原图。** 收件人可以从 DOCX 中提取完整的 DWG。即使预览里看不到，隐藏图层、图框里的姓名和文件属性等信息也可能保留在原图中。请先在副本里清除不宜外发的内容，确认有权分享整份图纸，再嵌入文档。[如何检查交付文件](SECURITY.md)
 
@@ -123,18 +137,18 @@ print(change.changed)
 ```powershell
 python -m venv .venv
 $py = '.\.venv\Scripts\python.exe'
-& $py -m pip install --index-url https://pypi.org/simple/ .\dwg_docx-0.1.0-py3-none-any.whl
+& $py -m pip install --index-url https://pypi.org/simple/ .\dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
 & $py -m pip check
 & $py -I -c "import dwg_docx; print(dwg_docx.__file__)"
 ```
 
-若取得的是源码发行包，可在同样的新环境中将安装命令替换为下面这一行。pip 会先安装构建依赖，再从源码构建本地 wheel。
+如果使用源码发行包，请先配置 Rust、Cargo 及本机链接工具。再在新环境中运行下面的安装命令。
 
 ```powershell
-& $py -m pip install --index-url https://pypi.org/simple/ .\dwg_docx-0.1.0.tar.gz
+& $py -m pip install --index-url https://pypi.org/simple/ .\dwg_docx-0.2.0.tar.gz
 ```
 
-分发名为 `dwg-docx`，Python 导入名为 `dwg_docx`。wheel 文件名中的 `any` 只描述本项目的纯 Python 文件。运行依赖包含 Windows 专用组件，支持范围见[兼容说明](docs/compatibility.md)。
+分发名为 `dwg-docx`，Python 导入名为 `dwg_docx`。wheel 文件名中的 `abi3` 不扩大本版本的 Python 支持范围。详见[兼容说明](docs/compatibility.md)。
 
 ## 从源码运行
 
@@ -193,9 +207,13 @@ dwg-docx 可以免费商用，也可以用在闭源产品中，无需登记、�
 
 ## 致谢
 
+感谢 [Noto CJK](https://github.com/notofonts/noto-cjk) 的贡献者。精简中文兜底字体取自该项目，分发时请保留 FONT-LICENSE.txt。
+
 特别感谢 [ezdwg](https://github.com/monozukuri-ai/ezdwg) 的贡献者。借助你们的工作，dwg-docx 才能直接读取 DWG 图元并绘制预览。
 
 也感谢 [Matplotlib](https://github.com/matplotlib/matplotlib)、[NumPy](https://github.com/numpy/numpy)、[Pillow](https://github.com/python-pillow/Pillow)、[lxml](https://github.com/lxml/lxml)、[olefile](https://github.com/decalage2/olefile) 和 [pywin32](https://github.com/mhammond/pywin32) 的每一位贡献者。这个小工具能做出来，离不开你们分享的成果。
+
+跨平台写入使用了 [cfb](https://github.com/mdsteele/rust-cfb) 和 [PyO3](https://github.com/PyO3/pyo3)，感谢两个项目的维护者。
 
 ## 延伸阅读
 

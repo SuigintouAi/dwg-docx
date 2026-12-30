@@ -2,7 +2,6 @@
 
 import copy
 import os
-import struct
 import tempfile
 import unittest
 import zipfile
@@ -11,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from docx import Document
+from fixtures.embedded import small_wmf
 from fixtures.synthetic import circle
 from lxml import etree as E
 
@@ -42,15 +42,6 @@ def alternate(node):
     container = E.SubElement(parent, f"{{{MC}}}AlternateContent", nsmap={"mc": MC})
     E.SubElement(container, f"{{{MC}}}Choice", Requires="w").append(node)
     E.SubElement(container, f"{{{MC}}}Fallback").append(copy.deepcopy(node))
-
-
-def small_wmf():
-    # Placeable header, 2:1 bounding box, METAHEADER and META_EOF.
-    header = struct.pack("<IHhhhhHI", 0x9AC6CDD7, 0, 0, 0, 200, 100, 1440, 0)
-    checksum = 0
-    for word in struct.unpack("<10H", header):
-        checksum ^= word
-    return header + struct.pack("<HHHHIHIHIH", checksum, 1, 9, 0x300, 12, 0, 3, 0, 3, 0)
 
 
 class DocumentBoundaries(unittest.TestCase):
@@ -142,6 +133,53 @@ class DocumentBoundaries(unittest.TestCase):
         new, old = api.list_drawings(self.out)
         self.assertEqual(new.object_id, result.object_id)
         self.assertEqual(old, replace(original, index=1))
+
+    def test_reserved_targets_include_all_parts_but_not_external_links(self):
+        parts = members(self.one)
+        for part, target in (
+            ("word/_rels/header1.xml.rels", "media/im%61ge2.png#bookmark"),
+            ("word/_rels/footer1.xml.rels", "/word/embeddings/oleObject2.bin"),
+            ("word/charts/_rels/chart1.xml.rels", "../media/image3.png"),
+            ("word/_rels/footnotes.xml.rels", "media/IMAGE4.png"),
+            ("_rels/.rels", "word/media/image5.png"),
+        ):
+            root = (
+                E.fromstring(parts[part]) if part in parts else E.Element(f"{{{PR}}}Relationships")
+            )
+            kind = "/oleObject" if target.endswith(".bin") else "/image"
+            E.SubElement(root, f"{{{PR}}}Relationship", Id="local", Target=target, Type=R + kind)
+            E.SubElement(
+                root, f"{{{PR}}}Relationship", Id="bookmark", Target="#a", Type=R + "/hyperlink"
+            )
+            E.SubElement(
+                root,
+                f"{{{PR}}}Relationship",
+                Id="link",
+                Target="/word/media/image6.png",
+                TargetMode="External",
+                Type=R + "/image",
+            )
+            parts[part] = E.tostring(root)
+        src = save(self.folder / "other.docx", parts)
+        original = src.read_bytes()
+        api.insert_dwg(src, self.src, self.out)
+        after = members(self.out)
+        self.assert_insert_preserved(parts, after)
+        self.assertEqual(
+            after.keys() - parts.keys(), {"word/media/image6.png", "word/embeddings/oleObject3.bin"}
+        )
+        self.assertEqual(src.read_bytes(), original)
+
+    def test_reserved_targets_require_readable_relationships(self):
+        for i, damaged in enumerate((b"<broken", b"<unknown/>")):
+            parts = members(self.one)
+            parts["word/_rels/header1.xml.rels"] = damaged
+            source = save(self.folder / f"{i}.docx", parts)
+            with self.assertRaises(api.DocumentError) as ctx:
+                api.insert_dwg(source, self.src, self.out)
+            self.assertEqual(ctx.exception.source, source)
+            self.assertFalse(self.out.exists())
+            self.assertEqual(len(api.list_drawings(source)), 1)
 
     def test_non_cad_object_unusual_relationships_and_reserved_names(self):
         parts = members(self.pair)

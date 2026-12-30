@@ -2,10 +2,12 @@
 
 import hashlib
 import json
+import struct
 import subprocess
 import tempfile
 import threading
 import unittest
+import warnings
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -16,9 +18,8 @@ from fixtures.synthetic import circle
 
 import dwg_docx as api
 from dwg_docx import _limits
-from dwg_docx._template import CID
+from dwg_docx._writer import select_writer
 from dwg_docx.package import RELS, publish
-from dwg_docx.storage import build_ole_bin
 
 
 class ReliabilityTests(unittest.TestCase):
@@ -46,6 +47,35 @@ class ReliabilityTests(unittest.TestCase):
             for key in src.namelist():
                 dst.writestr(key, payload if key == name else src.read(key))
         return dest
+
+    def test_subpixel_warning_can_stop_both_operations_before_writing(self):
+        before = self.doc.read_bytes()
+        meta = {"alerts": ["review-subpixel-dimension"]}
+        with warnings.catch_warnings(), patch("dwg_docx.insert.preview", return_value=(b"", meta)):
+            warnings.simplefilter("error", api.PreviewWarning)
+            with self.assertRaisesRegex(api.PreviewWarning, "one pixel"):
+                api.create_docx(self.src, self.out)
+            with self.assertRaises(api.PreviewWarning):
+                api.insert_dwg(self.doc, self.src, self.out)
+        self.assertFalse(self.out.exists())
+        self.assertEqual(self.doc.read_bytes(), before)
+
+    def test_default_subpixel_notice_keeps_the_drawing_and_original_preview(self):
+        (item,) = api.list_drawings(self.doc)
+        codes = ["review-no-ink-dimension", "review-small-dimension", "review-subpixel-dimension"]
+        meta = dict(
+            alerts=codes,
+            pixels=list(struct.unpack(">II", item.preview[16:24])),
+            font_used=[],
+            font_changes=[],
+        )
+        with patch("dwg_docx.insert.preview", return_value=(item.preview, meta)):
+            with self.assertWarns(api.PreviewWarning):
+                result = api.create_docx(self.src, self.out)
+        self.assertEqual(result.warnings, tuple(codes))
+        (saved,) = api.list_drawings(self.out)
+        self.assertEqual(saved.preview, item.preview)
+        self.assertEqual(saved.data, self.src.read_bytes())
 
     def test_invalid_signature_payload_and_version(self):
         samples = [
@@ -162,8 +192,25 @@ class ReliabilityTests(unittest.TestCase):
                     self.assertEqual(ctx.exception.details, ("touch-edge",))
                 self.assertFalse(self.out.exists())
 
+    def test_unresolved_dimension_stops_both_writes(self):
+        def child(*args, cwd, **kwargs):
+            rejection = {"reject": True, "alerts": ["unresolved-dimension"]}
+            (cwd / "result.json").write_text(json.dumps(rejection), encoding="utf8")
+            return subprocess.CompletedProcess(args, 0)
+
+        before = self.doc.read_bytes()
+        for write, inputs in ((api.create_docx, ()), (api.insert_dwg, (self.doc,))):
+            with self.subTest(write=write.__name__), patch("subprocess.run", side_effect=child):
+                with self.assertRaises(api.PreviewError) as ctx:
+                    write(*inputs, self.src, self.out)
+                self.assertEqual(ctx.exception.code, "preview-rejected")
+                self.assertEqual(ctx.exception.details, ("unresolved-dimension",))
+                self.assertEqual(ctx.exception.source, self.src)
+                self.assertFalse(self.out.exists())
+                self.assertEqual(self.doc.read_bytes(), before)
+
     def test_invalid_second_dwg_is_not_a_preview_warning(self):
-        bad = build_ole_bin(b"AC1032" + bytes(506), CID)
+        bad = select_writer()(b"AC1032" + bytes(506))
         src = self.variant("word/embeddings/oleObject2.bin", bad)
         with self.assertRaises(api.StorageError) as ctx:
             api.extract_dwgs(src, self.folder / "recovered")

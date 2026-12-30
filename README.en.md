@@ -2,19 +2,33 @@
 
 [Home](README.md) · [简体中文](README.zh-CN.md) · [API](docs/api.md) · [File guide](docs/files.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-**Windows x64 · CPython 3.12 · dwg-docx 0.1.0**
+> [Deploy on Windows or Linux](docs/writer.md) with the bundled Rust writer and [OFL 1.1 fallback font](FONT-LICENSE.txt). For template reports, check [fixed rows and page breaks](docs/sizing.md#layout).
+
+**Windows x64 · Linux x86-64 · CPython 3.12 · dwg-docx 0.2.0**
 
 Embed a DWG drawing as a native AutoCAD OLE object in a DOCX document. Readers see a generated PNG preview and can recover the embedded drawing. All five Python operations work without Word or AutoCAD. Interactive editing requires desktop software that can activate the object.
 
-## Install from [PyPI](https://pypi.org/project/dwg-docx/0.1.0/)
+## Install from [PyPI](https://pypi.org/project/dwg-docx/)
+
+Windows PowerShell
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install dwg-docx==0.1.0
+.\.venv\Scripts\python.exe -m pip install dwg-docx==0.2.0 --only-binary=:all:
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-Already have a trusted `plate.dwg`? Save the Python example below as `demo.py` and run `.\.venv\Scripts\python.exe demo.py`. To generate a sample, start from an unpacked [source release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0) and follow the source instructions below.
+Linux x86-64 · glibc 2.28+
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install dwg-docx==0.2.0 --only-binary=:all:
+.venv/bin/python -m pip check
+```
+
+On Linux use `.venv/bin/python` for the examples below. The local wheel example uses Windows PowerShell.
+
+Already have a trusted `plate.dwg`? Save the Python example below as `demo.py` and run `.\.venv\Scripts\python.exe demo.py`. To generate a sample, start from an unpacked [source release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0) and follow the source instructions below.
 
 > **Check the drawing before sharing the document.** Recipients can extract the entire DWG. Hidden layers, names in the title block and file properties may survive even when they are absent from the preview. Remove sensitive material from a copy and confirm you can share the complete drawing before embedding it. [How to check the final document](SECURITY.md)
 
@@ -55,7 +69,7 @@ Use new output paths for each run. For a local wheel, create a fresh virtual env
 ```powershell
 python -m venv .venv
 $py = '.\.venv\Scripts\python.exe'
-& $py -m pip install --index-url https://pypi.org/simple/ .\dwg_docx-0.1.0-py3-none-any.whl
+& $py -m pip install --index-url https://pypi.org/simple/ .\dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
 & $py -m pip check
 ```
 
@@ -91,6 +105,10 @@ Feedback is entirely up to you. You don't have to register or let me know if you
 
 ## Acknowledgements
 
+Thanks to the [Noto CJK](https://github.com/notofonts/noto-cjk) project for the fallback font. Keep FONT-LICENSE.txt with the subset.
+
 Special thanks to the [ezdwg](https://github.com/monozukuri-ai/ezdwg) contributors. Your work makes it possible for dwg-docx to read DWG entities and draw previews.
 
 Thank you also to everyone who contributes to [Matplotlib](https://github.com/matplotlib/matplotlib), [NumPy](https://github.com/numpy/numpy), [Pillow](https://github.com/python-pillow/Pillow), [lxml](https://github.com/lxml/lxml), [olefile](https://github.com/decalage2/olefile) and [pywin32](https://github.com/mhammond/pywin32). I couldn't have built this little tool without the work you've shared.
+
+Thanks to [cfb](https://github.com/mdsteele/rust-cfb) and [PyO3](https://github.com/PyO3/pyo3) for making the cross-platform writer possible.

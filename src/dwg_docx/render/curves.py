@@ -11,7 +11,20 @@ class Unsupported(ValueError):
     pass
 
 
-def cubicfit(points, n=32, method="chord"):
+def _clamp_ends(matrix, rhs, points, step, tangents):
+    # Solve for second derivatives. An unspecified end keeps its natural row.
+    start, end = tangents
+    if start is not None:
+        s = step[0]
+        matrix[0, :2] = [2 * s, s]
+        rhs[0] = 6 * ((points[1] - points[0]) / s - start)
+    if end is not None:
+        s = step[-1]
+        matrix[-1, -2:] = [s, 2 * s]
+        rhs[-1] = 6 * (end - (points[-1] - points[-2]) / s)
+
+
+def cubicfit(points, n=32, method="chord", *, tangents=(None, None)):
     p = np.asarray(points, float)[:, :2]
     if not 3 <= len(p) <= 512 or not np.isfinite(p).all():
         raise Unsupported("fit-input")
@@ -28,6 +41,7 @@ def cubicfit(points, n=32, method="chord"):
         u, v = step[i - 1 : i + 1]
         A[i, i - 1 : i + 2] = [u, 2 * (u + v), v]
         rhs[i] = 6 * ((p[i + 1] - p[i]) / v - (p[i] - p[i - 1]) / u)
+    _clamp_ends(A, rhs, p, step, tangents)
     M = np.linalg.solve(A, rhs)
     t = np.arange(n)[:, None] / n
     pieces = []
@@ -93,6 +107,45 @@ def two_point_fit(a, record):
     return p + t * (1 - t) ** 2 * u + (3 - 2 * t) * t**2 * (q - p) - (1 - t) * t**2 * v
 
 
+def _direction(value):
+    if value is None:
+        return None
+    try:
+        vector = np.asarray(value, float)
+    except (TypeError, ValueError) as exc:
+        raise Unsupported("fit-tangent") from exc
+    if vector.shape != (3,) or not np.isfinite(vector).all() or abs(vector[2]) > 1e-8:
+        raise Unsupported("fit-tangent")
+    length = math.hypot(*vector[:2])
+    if length == 0:
+        return None
+    if not math.isfinite(length) or length < 1e-10:
+        raise Unsupported("fit-tangent")
+    return vector[:2] / length
+
+
+def _fit_tangents(points, record):
+    if not record:
+        return None, None
+    ends = _direction(record.get("start_tangent")), _direction(record.get("end_tangent"))
+    if all(v is None for v in ends):
+        return ends
+    # DWG SPLINE fit data with chord-length knots. The raw directions are
+    # in local drawing coordinates. Never borrow tangents from a different fit.
+    # Flags 1 (fit points) and 8 (knot parameter), optionally 2 (CV frame).
+    coords = np.asarray(points, float)
+    if (
+        record.get("knot_parameter") != 0
+        or record.get("spline_flags1") not in (9, 11)
+        or coords.ndim != 2
+        or coords.shape[1] != 3
+        or not np.array_equal(coords, record.get("fit_points"))
+        or np.ptp(coords[:, 2]) > 1e-8
+    ):
+        raise Unsupported("fit-tangent")
+    return ends
+
+
 def spline(a, record=None):
     if a["degree"] != 3 or a["rational"] or a["periodic"] or a["closed"]:
         raise Unsupported("spline-form")
@@ -101,7 +154,8 @@ def spline(a, record=None):
     if a["scenario"] == 2:
         if len(a["fit_points"]) == 2:
             return two_point_fit(a, record)
-        return cubicfit(a["fit_points"])
+        points = a["fit_points"]
+        return cubicfit(points, tangents=_fit_tangents(points, record))
     raise Unsupported("spline-parameters")
 
 
@@ -129,6 +183,14 @@ def local(d, base):
     if not np.isfinite(M).all() or abs(np.linalg.det(M)) < 1e-12:
         raise Unsupported("invalid-transform")
     return M
+
+
+def without_hidden_attributes(entities):
+    """ATTRIB coordinates live in the parent space alongside the owning INSERT."""
+    hidden = {e.handle for e in entities if e.dxftype == "INSERT" and e.dxf.get("invisible")}
+    if not hidden:
+        return entities
+    return [e for e in entities if e.dxftype != "ATTRIB" or e.dxf.get("owner_handle") not in hidden]
 
 
 def attribute_index(entities, links, defs, alerts):
@@ -169,7 +231,7 @@ def _collect_attributes(entities, defs):
                 name = e.dxf["name"]
                 if name in defs and name not in visited:
                     visited.add(name)
-                    pending.append(defs[name]["entities"])
+                    pending.append(without_hidden_attributes(defs[name]["entities"]))
             elif e.dxftype == "ATTRIB":
                 owner = e.dxf.get("owner_handle")
                 tag = e.dxf["tag"].casefold()
@@ -314,20 +376,21 @@ def expand(root, defs, meta, attributes=None, constraint_layer=None):
 
     out = []
     supplied = attributes or set()
-    used_attribute = False
+    omitted = False
 
     def rec(e, M, stack, inherit):
-        nonlocal used_attribute
+        nonlocal omitted
         if len(out) > 100000:
             raise Unsupported("block-budget")
         d = dict(e.dxf)
         kind = e.dxftype
         if _skip_child(kind, d, meta, constraint_layer):
+            omitted |= kind == "INSERT"
             return
         _inherit_style(d, inherit)
         if kind == "INSERT":
             children, mat = _block_children(e, d, M, stack, defs, meta)
-            for child in children:
+            for child in without_hidden_attributes(children):
                 rec(child, mat, stack + [d["name"]], d)
             return
         _require_planar(d)
@@ -335,7 +398,7 @@ def expand(root, defs, meta, attributes=None, constraint_layer=None):
             # Nonconstant definitions describe fields, not extra labels. ATTRIB positions are
             # already expressed in the INSERT's parent coordinates.
             if (inherit["_instance"], d["tag"].casefold()) in supplied:
-                used_attribute = True
+                omitted = True
                 return
             if not d.get("attribute_flags", 0) & 2:
                 raise Unsupported("block-attribute-value")
@@ -344,7 +407,7 @@ def expand(root, defs, meta, attributes=None, constraint_layer=None):
         out.append(SimpleNamespace(dxf=d, dxftype=kind, handle=e.handle))
 
     rec(root, np.eye(3), [], None)
-    if not out and not used_attribute:
+    if not out and not omitted:
         raise Unsupported("empty-block")
     return out
 

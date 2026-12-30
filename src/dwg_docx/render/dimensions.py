@@ -6,6 +6,9 @@ from dataclasses import dataclass
 
 _CODES = {"d": "°", "p": "±", "c": "⌀"}
 _NUMBER = re.compile(r"[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)")
+_SYMBOL_VALUE = re.compile(
+    r"[A-Za-z⌀Ø∅Φφ]\s*=\s*" + _NUMBER.pattern + r"\s*(?:mm|cm|m|in|ft|°|毫米|厘米|米)?"
+)
 _SIMPLE = re.compile(r"""[Rr⌀Ø∅±+\-−0-9., '"°\[\]cminft]+""", re.I)
 _GROUP = re.compile(r"([^{}]*)\{\\H(\d+(?:\.\d+)?)([xX]?);([^{}]*)\}([^{}]*)")
 _STACK = re.compile(r"\\S([^;^#/]+)([\^#/])([^;^#/]+);")
@@ -103,12 +106,34 @@ def _validate_label(label: Label, literal: str) -> Label | None:
         left, right = literal.split("<>")
         if not text.startswith(left) or not text.endswith(right):
             return None
-        numeric = text[len(left) : len(text) - len(right)]
+        if label.separator:
+            # A stacked tolerance's separator is formatting, not a numeric character.
+            # Only remove affixes outside the stack. Never strip digits from a tolerance.
+            if not label.prefix.startswith(left) or not label.suffix.endswith(right):
+                return None
+            numeric = (
+                label.prefix.removeprefix(left)
+                + label.upper
+                + label.lower
+                + label.suffix.removesuffix(right)
+            )
+        else:
+            numeric = text[len(left) : len(text) - len(right)]
     else:
         return None
     if not _SIMPLE.fullmatch(numeric) or not any(c.isdigit() for c in numeric):
         return None
     return label
+
+
+def usable_raw_label(text, candidates) -> bool:
+    """Without a verified MTEXT, avoid interpreting constraint expressions as readings."""
+    if not text or "<>" in text:
+        return False
+    if "=" not in text:
+        return True
+    # A competing or misplaced MTEXT leaves the intended reading uncertain.
+    return not candidates and _SYMBOL_VALUE.fullmatch(text.strip()) is not None
 
 
 def stored_label(row, candidates):

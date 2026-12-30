@@ -14,6 +14,30 @@
 
 `fit_drawings` 优先读可定位 WMF 的边界或 PNG 像素比例，其他格式尝试读取文档原生声明。按可用宽高与当前显示框的较小值收缩。仅在副本中重写 VML 的宽、高，保留原生声明、DWG 和预览。重复编辑可能再次改变显示尺寸。
 
+0.2.0 在判断是否需要收缩前，先按属性名检查目标宽、高。每个轴只能声明一次，必须使用明确的正磅值。即使重复值相同，或第二个值使用英寸、百分比，也会拒绝适配该目标。枚举时不确定的轴返回 `None`，另一轴独立读取。
+
+同一张预览重复适配时，先检查现有框的两边是否都在真实上限内，再看能否从其中一边按图像比例算出另一边，精确到 0.01 磅。比如 3000 × 1763 的图缩到 200 × 117.53 磅，第二次不再用取整后的短边反推更窄的宽度。若改用 199.999 磅的宽度上限，则仍须缩到 199.99 磅或更小。
+
 一个实测例子是初始 420 × 291.5 磅的对象在常规视口下变成 892 × 441.5 磅。调用适配后 XML 显示框为 420 × 207.86 磅。Word 重开时的取整读数可能略有差异。
 
 版面验收同时看页码、对象边界、标记形状和文字。仅改尺寸声明可能让红圆变成椭圆。检查总页数也无法识别全部裁切。
+
+<a name="layout"></a>
+
+## Fixed rows and page breaks · 固定行高与临界分页
+
+A drawing can appear complete and still cover text in the next row. When possible, let the row grow. For an exact row height, measure the usable space after cell margins, paragraph spacing and line layout. Set both limits when inserting. After editing, fit the target in a fresh copy and inspect the next row and page breaks in the target viewer.
+
+图纸显示完整时，仍有可能压到下一行文字。模板允许的话，让行高随内容增加。必须固定行高时，先扣掉单元格边距、段落间距及行内排版需要的空间。插入时同时限制宽高。编辑后可以在新副本中适配指定对象，检查相邻文字和前后页。
+
+```python
+from dwg_docx import fit_drawings
+
+# Second drawing, in a 60 pt row with 12 pt reserved for this template.
+fit_drawings("edited.docx", "fitted.docx", index=1,
+             max_width_pt=180, max_height_pt=48)
+```
+
+In a Word 16 test with documents from 0.2.0rc2, a 125.5 pt object intruded into the next row. The example above kept the drawing clear of the text. Word measured the resulting 48 pt box at 48.5 pt. In a separate test, a 200.5 pt object moved to the next page with exactly 200.5 pt left. With 203.5 pt left it stayed on the first page. These margins depend on the template and viewer. Fitting changes the display box and leaves the DWG and preview intact. It cannot promise a page number.
+
+用 0.2.0rc2 生成的文档在 Word 16 实测，125.5 磅高的对象伸进了下一行。按例子适配后不再压字，文件内高 48 磅，Word 实测 48.5 磅。另一份文档中，高 200.5 磅的对象在恰好剩 200.5 磅时换页，剩 203.5 磅时留在第一页。这些余量只适用于当时的模板与软件。适配只调整显示框，保留 DWG 与预览，不保证固定页码。缩小后请核对重要标注是否仍清晰。

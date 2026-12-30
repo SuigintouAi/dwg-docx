@@ -40,6 +40,52 @@ class PreviewTests(unittest.TestCase):
             raise RuntimeError(result.stderr.decode(errors="replace"))
         cls.checks = json.loads(result.stdout)
 
+    def test_text_width_matches_identity_and_mirrored_blocks(self):
+        for width, rotation, identity, mirrored in self.checks["widths"]:
+            with self.subTest(width=width):
+                self.assertLess(max(rotation, identity, mirrored), 1e-9)
+
+    def preview_of(self, drawing, name):
+        source = self.folder / (name + ".dwg")
+        drawing.save(source)
+        original = source.read_bytes()
+        result = api.create_docx(source, source.with_suffix(".docx"))
+        (item,) = api.list_drawings(result.output)
+        self.assertEqual(item.data, original)
+        self.assertEqual(source.read_bytes(), original)
+        return item.preview
+
+    def test_hidden_geometry_keeps_visible_png_and_rejects_empty_model(self):
+        drawing = ezdwg.new("AC1032")
+        block = drawing.blocks.new("hidden")
+        block.add_line((0, 0), (1, 2))
+        drawing.modelspace().add_blockref("hidden", (4, 1), invisible=True)
+        with self.assertRaises(api.PreviewError) as ctx:
+            self.preview_of(drawing, "hidden-only")
+        self.assertEqual(ctx.exception.code, "empty-model")
+        self.assertFalse((self.folder / "hidden-only.docx").exists())
+        control = ezdwg.new("AC1032")
+        for doc in (drawing, control):
+            doc.modelspace().add_line((0, 0), (10, 8))
+        plain = self.preview_of(control, "line")
+        mixed = self.preview_of(drawing, "line-hidden")
+        self.assertTrue(plain == mixed)
+
+    def test_stored_width_yields_same_png_inside_and_outside_block(self):
+        def label(name, width, in_block):
+            drawing = ezdwg.new("AC1032")
+            model = drawing.modelspace()
+            model.add_line((0, 0), (10, 8))
+            target = drawing.blocks.new("label") if in_block else model
+            target.add_text("Test", (1, 1), height=1, width=width)
+            if in_block:
+                model.add_blockref("label", (0, 0))
+            return self.preview_of(drawing, name)
+
+        narrow = label("narrow", 0.7, False)
+        self.assertTrue(narrow == label("in-block", 0.7, True))
+        self.assertTrue(narrow != label("normal", 1.0, False))
+
     def test_pattern_ink_respects_hole(self):
         self.assertEqual(self.checks["inside"], 0)
         self.assertGreater(self.checks["outside"], 100)
@@ -58,6 +104,17 @@ class PreviewTests(unittest.TestCase):
         self.assertFalse(result["rejected"])
         self.assertEqual((result["paths"], result["texts"]), (1, 1))
         self.assertEqual(result["ordinary_trace"], [])
+
+    def test_stored_readings_and_uncertain_fallbacks(self):
+        results = self.checks["readings"]
+        self.assertEqual(results["native"], [["L=40"], []])
+        self.assertEqual(results["fallback"], [["L=40"], ["dimension-symbols"]])
+        self.assertEqual(results["unowned"][0], ["L=40"])
+        for key in ("conflict", "constraint", "unknown"):
+            with self.subTest(key=key):
+                texts, alerts = results[key]
+                self.assertIn("unresolved-dimension", alerts)
+                self.assertNotIn("10", texts)
 
     def test_both_tolerance_rows_are_drawn(self):
         result = self.checks["tolerance"]

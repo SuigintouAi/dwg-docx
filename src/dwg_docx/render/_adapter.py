@@ -2,8 +2,10 @@
 
 import collections
 
-import ezdwg
+import ezdwg.raw as raw
 import ezdwg.render as er
+
+from ..errors import PreviewError
 
 
 def plain_text(raw: str) -> str:
@@ -25,7 +27,17 @@ def draw_label(ax, row: dict) -> None:
 
 
 def draw_dimension(ax, row: dict, width: float) -> None:
-    er._draw_dimension(ax, row, width, color="black")
+    # ezdwg 0.24 treats '=' as a constraint and substitutes the measurement.
+    # Explicit None also shadows common.actual_measurement in its field lookup.
+    drawing = dict(row, actual_measurement=None)
+    text = drawing["text"]
+    if er._resolve_dimension_text(drawing, text) != text:
+        raise PreviewError(
+            "Cannot preserve the dimension label.",
+            code="preview-rejected",
+            details=("unresolved-dimension",),
+        )
+    er._draw_dimension(ax, drawing, width, color="black")
 
 
 def ink(ax, d, packed=None):
@@ -57,31 +69,35 @@ def paint(ax, es, lw):
 
 
 def block_names(src: str) -> dict:
-    return dict(ezdwg._core.decode_block_header_names(src))
+    return dict(raw.decode_block_header_names(src))
 
 
 def block_records(src: str):
-    return ezdwg._core.decode_write_blocks(src)
+    return raw.decode_write_blocks(src)
 
 
 def attribute_links(src: str) -> dict:
-    return {r[0]: r[3] for r in ezdwg._core.decode_insert_write_properties(src)}
+    return {r[0]: r[3] for r in raw.decode_insert_write_properties(src)}
 
 
 def spline_records(src: str) -> dict:
-    return {r["handle"]: r for r in ezdwg._core.decode_write_splines(src)}
+    return {r["handle"]: r for r in raw.decode_write_splines(src)}
 
 
-def text_styles(src: str) -> dict:
-    return {
-        r["handle"]: str(r.get("font", "")).lower()
-        for r in ezdwg._core.decode_write_tables(src)
-        if r["kind"] == "STYLE"
-    }
+def text_styles(src: str, meta: dict) -> dict:
+    styles = {}
+    meta["bigfonts"] = {}
+    for row in raw.decode_write_tables(src):
+        if row["kind"] == "STYLE":
+            handle = row["handle"]
+            styles[handle] = str(row.get("font") or "").lower()
+            if row.get("bigfont"):
+                meta["bigfonts"][handle] = row["bigfont"]
+    return styles
 
 
 def layer_linetypes(src: str):
-    return ezdwg._core.decode_layer_linetypes(src)
+    return raw.decode_layer_linetypes(src)
 
 
 def polyline(d):
@@ -97,7 +113,7 @@ def dimension_tables(src, doc, textstyles, types):
     blocks = collections.defaultdict(list)
     parts = collections.defaultdict(list)
     if "DIMENSION" in types:
-        for q in ezdwg._core.decode_mtext_entities(src):
+        for q in raw.decode_mtext_entities(src):
             blocks[q[-1]].append(q)
         for component in doc.entities().query():
             placement, handle = doc.entity_placement(component.handle)

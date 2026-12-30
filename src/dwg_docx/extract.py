@@ -1,6 +1,7 @@
 """Read DWG Contents streams without instantiating any OLE server."""
 
 import io
+import math
 import re
 import struct
 import warnings
@@ -13,33 +14,41 @@ from . import _limits
 from ._template import MC, OFFICE, R, V, W
 from .errors import DocumentError, PreviewWarning, StorageError, input_context
 from .models import Drawing, File
-from .package import Package, output_path, publish
+from .package import Package, _CleanupWarning, output_path, publish
 
 
 def entries(pkg):
-    alternate = "{" + MC + "}AlternateContent"
+    index = 0
     for ole in pkg.body.iter("{" + OFFICE + "}OLEObject"):
         if not re.fullmatch(r"AutoCAD\.Drawing(?:\.\d+)?", ole.get("ProgID", ""), re.I):
             continue
         if ole.get("Type", "").casefold() != "embed":
             continue
         ob = ole.getparent()
-        # Choice and Fallback are alternatives. Counting both corrupts the public
-        # index, and editing only one makes the result depend on the viewer.
-        if (
-            any(a.tag == alternate for a in ole.iterancestors())
-            or ob.find(".//" + alternate) is not None
-        ):
-            raise DocumentError("AutoCAD objects in AlternateContent are unsupported")
-        if ob.tag != "{" + W + "}object" or len(ob.findall(ole.tag)) != 1:
-            raise DocumentError("Ambiguous AutoCAD object container")
-        shapes = ob.findall("{" + V + "}shape")
-        if len(shapes) > 1:
-            raise DocumentError("Ambiguous AutoCAD object shape")
-        shape = shapes[0] if shapes else None
-        if shape is not None and ole.get("ShapeID") and shape.get("id") != ole.get("ShapeID"):
-            raise DocumentError("AutoCAD ShapeID does not match its shape")
+        with input_context(index=index):
+            shape = _object_shape(ob, ole)
         yield ob, ole, shape
+        index += 1
+
+
+def _object_shape(ob, ole):
+    # Choice and Fallback are alternatives. Counting both corrupts the public
+    # index, and editing only one makes the result depend on the viewer.
+    alternate = "{" + MC + "}AlternateContent"
+    if (
+        any(a.tag == alternate for a in ole.iterancestors())
+        or ob.find(".//" + alternate) is not None
+    ):
+        raise DocumentError("AutoCAD objects in AlternateContent are unsupported")
+    if ob.tag != "{" + W + "}object" or len(ob.findall(ole.tag)) != 1:
+        raise DocumentError("Ambiguous AutoCAD object container")
+    shapes = ob.findall("{" + V + "}shape")
+    if len(shapes) > 1:
+        raise DocumentError("Ambiguous AutoCAD object shape")
+    shape = shapes[0] if shapes else None
+    if shape is not None and ole.get("ShapeID") and shape.get("id") != ole.get("ShapeID"):
+        raise DocumentError("AutoCAD ShapeID does not match its shape")
+    return shape
 
 
 def read_contents(blob, *, remaining=None):
@@ -67,8 +76,16 @@ def read_contents(blob, *, remaining=None):
 
 
 def pt(style, axis):
-    m = re.search(r"(?:^|;)\s*" + axis + r"\s*:\s*(\d+(?:\.\d+)?)pt\s*(?:;|$)", style, re.I)
-    return float(m[1]) if m else None
+    # Count declarations before checking units. A second value in inches is ambiguous too.
+    fields = re.finditer(r"(?:^|;)\s*" + axis + r"\s*:\s*([^;]*)", style, re.I)
+    field = next(fields, None)
+    if field is None or next(fields, None) is not None:
+        return None
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)pt\s*", field[1], re.I)
+    if not match:
+        return None
+    value = float(match[1])
+    return value if math.isfinite(value) else None
 
 
 def _check_preview(data, kind):
@@ -174,6 +191,10 @@ def extract_dwgs(document: File, output_dir: File) -> list[Path]:
         for index, path in enumerate(paths):
             publish(path, items[index].data)
             completed.append(path)
+    except _CleanupWarning as exc:
+        # A warnings-as-errors policy interrupted the loop after a successful link.
+        exc.completed_paths = (*completed, path)
+        raise
     except OSError as exc:
         # Preserve native types such as FileExistsError and PermissionError.
         exc.completed_paths = tuple(completed)

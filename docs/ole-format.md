@@ -6,7 +6,7 @@ Word 正文中的 `w:object` 同时包含一个 VML 形状和一个 `o:OLEObject
 
 | 根数据流 | 作用 |
 |---|---|
-| `\x01Ole` | 20 字节原生对象标志，常量在 storage.py 中 |
+| `\x01Ole` | 20 字节原生对象标志，常量在 `writer/src/lib.rs` 中 |
 | `\x03ObjInfo` | 6 字节对象信息 |
 | `Contents` | 输入 DWG 的完整二进制内容 |
 

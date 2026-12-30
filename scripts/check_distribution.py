@@ -19,7 +19,15 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text("utf8"))["project"]
 NAME = PROJECT["name"].replace("-", "_")
 STEM = f"{NAME}-{PROJECT['version']}"
-EGG = f"src/{NAME}.egg-info/"
+PLATFORMS = {
+    "cp312-abi3-win_amd64": "_native.pyd",
+    "cp312-abi3-manylinux_2_28_x86_64": "_native.abi3.so",
+}
+LICENSE_FILES = ["LICENSE", "writer/THIRD_PARTY.txt", "FONT-LICENSE.txt"]
+LICENSE_EXPRESSION = "MIT AND OFL-1.1"
+FONT = "src/dwg_docx/render/DwgDocxFallbackSC-Regular.otf"
+FONT_DIGEST = "386ef6f66e511de0d5d2b2b843d1122ae78121e562f2b9eaeb98a28719c23692"
+FONT_NOTICE_DIGEST = "b00359ab34e215cf80cd0d532230eb7501e39aa9f318567380d7ad18e5b91256"
 REPOSITORY = "https://github.com/SuigintouAi/dwg-docx"
 PROJECT_URLS = {
     "Homepage": REPOSITORY,
@@ -27,10 +35,10 @@ PROJECT_URLS = {
     "Issues": REPOSITORY + "/issues",
 }
 # Project subset reviewed against https://pypi.org/classifiers/ before publishing.
+TARGET_SYSTEMS = {"Operating System :: Microsoft :: Windows", "Operating System :: POSIX :: Linux"}
 REVIEWED_CLASSIFIERS = {
+    *TARGET_SYSTEMS,
     "Development Status :: 4 - Beta",
-    "License :: OSI Approved :: MIT License",
-    "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: Implementation :: CPython",
@@ -39,12 +47,15 @@ REVIEWED_CLASSIFIERS = {
 }
 UPSTREAM_URLS = {
     "https://github.com/monozukuri-ai/ezdwg",
+    "https://github.com/notofonts/noto-cjk",
     "https://github.com/matplotlib/matplotlib",
     "https://github.com/numpy/numpy",
     "https://github.com/python-pillow/Pillow",
     "https://github.com/lxml/lxml",
     "https://github.com/decalage2/olefile",
     "https://github.com/mhammond/pywin32",
+    "https://github.com/mdsteele/rust-cfb",
+    "https://github.com/PyO3/pyo3",
 }
 PUBLISH_WORKFLOW = ".github/workflows/publish-pypi.yml"
 REPOSITORY_ONLY = (
@@ -55,6 +66,7 @@ REPOSITORY_ONLY = (
     ".github/ISSUE_TEMPLATE/usage.md",
     ".github/PULL_REQUEST_TEMPLATE.md",
     PUBLISH_WORKFLOW,
+    "scripts/native_storage.py",
 )
 SAMPLE = "docs/four-holes.png"
 # Only the reviewed PNG from examples/make_sample.py may enter a source archive.
@@ -147,7 +159,13 @@ def _source_name(line):
         raise ValueError("Invalid source path " + name)
     if any(part.lower() in {"_private", "__pycache__"} for part in parts):
         raise ValueError("Private source path " + name)
-    if name not in {"LICENSE", SAMPLE} and path.suffix not in {
+    if name not in {
+        "LICENSE",
+        SAMPLE,
+        FONT,
+        "writer/Cargo.lock",
+        "writer/src/lib.rs",
+    } and path.suffix not in {
         ".md",
         ".toml",
         ".in",
@@ -164,7 +182,10 @@ def _reviewed_file(name):
     if path.resolve(strict=True) != path or not path.is_file():
         raise ValueError("Linked or invalid source " + name)
     data = path.read_bytes()
-    if name == SAMPLE:
+    if name == FONT:
+        if hashlib.sha256(data).hexdigest() != FONT_DIGEST:
+            raise ValueError("Unreviewed fallback font")
+    elif name == SAMPLE:
         if hashlib.sha256(data).hexdigest() != SAMPLE_DIGEST:
             raise ValueError("Review the synthetic preview before changing its digest")
     else:
@@ -198,8 +219,14 @@ def public_files():
     _check_attribution(files.get("LICENSE", b""), PROJECT.get("authors"))
     if PROJECT.get("urls") != PROJECT_URLS:
         raise ValueError("Review project URLs before building")
-    if not set(PROJECT["classifiers"]) <= REVIEWED_CLASSIFIERS:
-        raise ValueError("Review new classifiers against the PyPI classifier list")
+    if not TARGET_SYSTEMS <= set(PROJECT["classifiers"]) <= REVIEWED_CLASSIFIERS:
+        raise ValueError(
+            "Review platform coverage and classifiers against the PyPI classifier list"
+        )
+    if PROJECT.get("optional-dependencies") or any(
+        dep.lower().startswith(("pywin32", "dwg-docx-writer")) for dep in PROJECT["dependencies"]
+    ):
+        raise ValueError("The writer must be bundled without a separate runtime dependency")
     _check_description(files[PROJECT["readme"]], STEM)
     for name, data in files.items():
         if name.endswith(".md"):
@@ -208,11 +235,14 @@ def public_files():
 
 
 def _check_license_files(files, declaration):
-    """Check the file layout only. Permission to distribute requires separate review."""
-    if declaration is None and "LICENSE" not in files:
-        return
-    if declaration != {"file": "LICENSE"} or not files.get("LICENSE", b"").strip():
-        raise ValueError("Expected a nonempty LICENSE in the manifest and project metadata")
+    """Pin the reviewed notice alongside the font. Permission requires separate review."""
+    if declaration != LICENSE_EXPRESSION or PROJECT.get("license-files") != LICENSE_FILES:
+        raise ValueError("Expected MIT code, Rust notices and OFL font terms")
+    if not all(files.get(name, b"").strip() for name in (*LICENSE_FILES, FONT)):
+        raise ValueError("Expected nonempty license files")
+    notice = files["FONT-LICENSE.txt"].replace(b"\r\n", b"\n")
+    if hashlib.sha256(notice).hexdigest() != FONT_NOTICE_DIGEST:
+        raise ValueError("Review the font copyright and complete OFL notice before changing it")
 
 
 def _check_attribution(data, authors):
@@ -229,7 +259,7 @@ def _check_attribution(data, authors):
 
 def _check_description(data, stem):
     text = data.decode("utf8")
-    if f"{stem}-py3-none-any.whl" not in text:
+    if not all(f"{stem}-{tag}.whl" in text for tag in PLATFORMS):
         raise ValueError("Missing current wheel filename in package instructions")
     for url in re.findall(r"\]\(([^)\s]+)\)", text):
         if not url.startswith(("https://", "#")):
@@ -240,6 +270,7 @@ def _check_links(name, data, files):
     approved = set(PROJECT_URLS.values()) | UPSTREAM_URLS
     if name in {"README.md", "README.en.md", "README.zh-CN.md", "CHANGELOG.md"}:
         approved.add(f"{REPOSITORY}/releases/tag/v0.1.0")
+        approved.add(f"{REPOSITORY}/releases/tag/v0.2.0")
     if name == "docs/files.md":
         approved.update(f"{REPOSITORY}/blob/main/{path}" for path in REPOSITORY_ONLY)
     approved.update(
@@ -269,15 +300,13 @@ def stage(folder, files):
     print("Staged", len(files), "reviewed files")
 
 
-def _license_metadata(info, license_data):
-    expected = ["LICENSE"] if license_data else []
-    if info.get_all("License-File", []) != expected or "License-Expression" in info:
-        raise ValueError("Unexpected license declaration for this build backend")
-    values = info.get_all("License", [])
-    if not license_data and values:
-        raise ValueError("Unexpected license metadata")
-    if license_data and (len(values) != 1 or values[0].split() != license_data.decode().split()):
-        raise ValueError("License metadata differs from LICENSE")
+def _license_metadata(info):
+    if (
+        info.get_all("License-File", []) != LICENSE_FILES
+        or info.get_all("License-Expression") != [LICENSE_EXPRESSION]
+        or "License" in info
+    ):
+        raise ValueError("Unexpected license declaration")
 
 
 def _project_url_metadata(info):
@@ -294,7 +323,7 @@ def _metadata(raw, files):
         "Version": PROJECT["version"],
         "Summary": PROJECT["description"],
         "Keywords": ",".join(PROJECT["keywords"]),
-        "Description-Content-Type": "text/markdown",
+        "Description-Content-Type": "text/markdown; charset=UTF-8; variant=GFM",
     }
     for key, value in expected.items():
         if info.get_all(key) != [value]:
@@ -304,7 +333,7 @@ def _metadata(raw, files):
         "Classifier",
         "Requires-Python",
         "Requires-Dist",
-        "License",
+        "License-Expression",
         "License-File",
         "Project-URL",
     }
@@ -315,13 +344,13 @@ def _metadata(raw, files):
     if sorted(info.get_all("Classifier", [])) != sorted(PROJECT["classifiers"]):
         raise ValueError("Unexpected classifiers")
     python = info.get_all("Requires-Python", [])
-    if len(python) != 1 or sorted(python[0].split(",")) != sorted(
+    if len(python) != 1 or sorted(python[0].replace(" ", "").split(",")) != sorted(
         PROJECT["requires-python"].split(",")
     ):
         raise ValueError("Wrong Python requirement")
     if sorted(info.get_all("Requires-Dist", [])) != sorted(PROJECT["dependencies"]):
         raise ValueError("Unexpected runtime requirements")
-    _license_metadata(info, files.get("LICENSE"))
+    _license_metadata(info)
     readme = files[PROJECT["readme"]].decode("utf8").replace("\r\n", "\n")
     payload = info.get_payload(decode=True).decode("utf8").replace("\r\n", "\n")
     if payload.rstrip() != readme.rstrip():
@@ -343,6 +372,23 @@ def _report(kind, path, entries):
     print(kind, "OK", len(entries), "files", hashlib.sha256(path.read_bytes()).hexdigest())
 
 
+def _extension(name, blob):
+    """Reject mismatched platforms and local build paths without importing the binary."""
+    if name.endswith(".pyd"):
+        offset = int.from_bytes(blob[60:64], "little")
+        valid = blob.startswith(b"MZ") and blob[offset : offset + 6] == b"PE\0\0\x64\x86"
+    else:
+        valid = blob.startswith(b"\x7fELF\x02\x01") and blob[16:20] == b"\x03\0\x3e\0"
+    if not valid or b"PyInit__native" not in blob:
+        raise ValueError("Unexpected writer binary or architecture")
+    for encoding in ("utf-8", "utf-16-le"):
+        for marker in ("_private", str(ROOT), ROOT.as_posix(), str(Path.home())):
+            if marker.lower().encode(encoding) in blob.lower():
+                raise ValueError("Local build path in native writer")
+    if re.search(rb"(?i)(?:[a-z]:[\\/](?!/)|/(?:home|users)/)", blob):
+        raise ValueError("Review absolute paths in native writer")
+
+
 def check(path, files=None):
     files = public_files() if files is None else files
     source = {k[4:]: v for k, v in files.items() if k.startswith(f"src/{NAME}/")}
@@ -354,16 +400,23 @@ def check(path, files=None):
             raise ValueError("Damaged or duplicated wheel member")
         entries = {k: archive.read(k) for k in names}
     header = STEM + ".dist-info/"
-    generated = {header + k for k in ("WHEEL", "METADATA", "RECORD", "top_level.txt")}
-    if "LICENSE" in files:
-        source[header + "LICENSE"] = files["LICENSE"]
+    generated = {header + k for k in ("WHEEL", "METADATA", "RECORD")}
+    for name in LICENSE_FILES:
+        source[header + "licenses/" + name] = files[name]
+    wheel = BytesParser(policy=policy.default).parsebytes(entries[header + "WHEEL"])
+    tag = wheel.get("Tag")
+    if (
+        tag not in PLATFORMS
+        or wheel.get_all("Tag") != [tag]
+        or wheel.get_all("Root-Is-Purelib") != ["false"]
+        or path.name != f"{STEM}-{tag}.whl"
+    ):
+        raise ValueError("Unexpected wheel compatibility tags")
+    native = f"{NAME}/{PLATFORMS[tag]}"
+    _extension(native, entries.get(native, b""))
+    source[native] = entries[native]
     _compare(entries, source, generated)
     _metadata(entries[header + "METADATA"], files)
-    wheel = BytesParser(policy=policy.default).parsebytes(entries[header + "WHEEL"])
-    if wheel.get_all("Tag") != ["py3-none-any"] or wheel.get_all("Root-Is-Purelib") != ["true"]:
-        raise ValueError("Unexpected wheel compatibility tags")
-    if entries[header + "top_level.txt"].decode().split() != [NAME]:
-        raise ValueError("Unexpected import name")
     _check_record(entries, header + "RECORD")
     _report("Wheel", path, entries)
 
@@ -404,34 +457,11 @@ def _read_tar(path, expected):
 
 
 def check_sdist(path, files):
-    egg = {
-        EGG + k
-        for k in (
-            "PKG-INFO",
-            "SOURCES.txt",
-            "dependency_links.txt",
-            "requires.txt",
-            "top_level.txt",
-        )
-    }
-    generated = egg | {"PKG-INFO", "setup.cfg"}
-    entries = _read_tar(path, files.keys() | generated)
-    _compare(entries, files, generated)
-    for name in ("PKG-INFO", EGG + "PKG-INFO"):
-        _metadata(entries[name], files)
-    if entries[EGG + "top_level.txt"].decode().split() != [NAME]:
-        raise ValueError("Unexpected source import name")
-    listed = entries[EGG + "SOURCES.txt"].decode("utf8").splitlines()
-    if sorted(listed) != sorted(files.keys() | egg):
-        raise ValueError("Unexpected source index")
-    if entries[EGG + "dependency_links.txt"].strip():
-        raise ValueError("Unexpected dependency links")
-    if sorted(entries[EGG + "requires.txt"].decode().splitlines()) != sorted(
-        PROJECT["dependencies"]
-    ):
-        raise ValueError("Unexpected source requirements")
-    if entries["setup.cfg"].decode().split() != "[egg_info] tag_build = tag_date = 0".split():
-        raise ValueError("Unexpected generated setup configuration")
+    if path.name != STEM + ".tar.gz":
+        raise ValueError("Unexpected source archive name")
+    entries = _read_tar(path, files.keys() | {"PKG-INFO"})
+    _compare(entries, files, {"PKG-INFO"})
+    _metadata(entries["PKG-INFO"], files)
     _report("Source", path, entries)
 
 

@@ -1,10 +1,12 @@
 # dwg-docx
 
-[简体中文](README.zh-CN.md) · [作者寄语](#作者寄语) · [English guide](README.en.md) · [API](docs/api.md) · [File guide / 文件索引](docs/files.md) · [PyPI](https://pypi.org/project/dwg-docx/0.1.0/) · [Downloads](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0)
+[简体中文](README.zh-CN.md) · [作者寄语](#作者寄语) · [English guide](README.en.md) · [API](docs/api.md) · [File guide / 文件索引](docs/files.md) · [PyPI](https://pypi.org/project/dwg-docx/) · [Downloads](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0)
 
 **Embed a DWG in a DOCX report and get the original drawing back.** Readers see a PNG preview. The next person editing the drawing can extract the DWG from the same file.
 
-**Windows x64** · **CPython 3.12** · [MIT](LICENSE) · [v0.1.0](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0)
+> **New in 0.2.0** · Generate reports on a headless Linux server and open them on Windows. The same five Python operations work on both platforms. [Deployment and migration](docs/writer.md) · [Fixed rows and page breaks](docs/sizing.md#layout)
+
+**Windows x64 · Linux x86-64 (glibc 2.28+) · CPython 3.12** · [MIT code](LICENSE) · [OFL 1.1 font](FONT-LICENSE.txt)
 
 All five Python operations work without Word or AutoCAD. Double-click editing requires a desktop application that can activate the embedded AutoCAD object.
 
@@ -19,6 +21,7 @@ All five Python operations work without Word or AutoCAD. Double-click editing re
 | `examples/` | [Generate a drawing](examples/make_sample.py) and try the command-line examples | 生成样图，运行示例 |
 | `docs/` | [API reference](docs/api.md), compatibility and diagnostics | 查接口、兼容范围和错误原因 |
 | `src/` | [Library entry point](src/dwg_docx/__init__.py), DOCX editing and drawing previews | 运行库入口、文档操作与预览 |
+| `writer/` | [Bundled Rust writer](docs/writer.md) | 内置的 Rust 写入器 |
 | `tests/` | [Round-trip tests](tests/integration/test_roundtrip.py) and checks for invalid inputs | 验证原图一致性和异常输入处理 |
 | `scripts/` | [Environment setup](scripts/setup.ps1), verification and package checks | 配置开发环境、快检与发行检查 |
 | `requirements/` | [Pinned versions](requirements/baseline.txt) for repeatable tests | 复现实测环境所用的依赖版本 |
@@ -28,7 +31,8 @@ All five Python operations work without Word or AutoCAD. Double-click editing re
 | [`ROADMAP.md`](ROADMAP.md) | Planned work and validation goals | 开发计划与验证目标 |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Report a bug or propose a change | 反馈问题与提交改动 |
 | [`SECURITY.md`](SECURITY.md) | Check what a recipient can recover | 交付前检查图纸中可被取回的信息 |
-| [`LICENSE`](LICENSE) | MIT terms for reuse and redistribution | MIT 授权与再分发条件 |
+| [`LICENSE`](LICENSE) | MIT terms for the code | 代码采用 MIT 许可 |
+| [`FONT-LICENSE.txt`](FONT-LICENSE.txt) | OFL 1.1 notice for the Chinese fallback | 精简中文字体的版权与许可 |
 | `.github/` | Issue templates and manual publishing | 问题模板与手动发布流程 |
 | `.gitattributes` | Line endings and binary file handling | 统一文本换行和二进制文件处理 |
 | `.gitignore` | Files Git should leave out of commits | 忽略本地环境和生成文件 |
@@ -39,19 +43,29 @@ All five Python operations work without Word or AutoCAD. Double-click editing re
 
 ## Install
 
-With 64-bit CPython 3.12 on Windows, install [dwg-docx from PyPI](https://pypi.org/project/dwg-docx/0.1.0/) in a fresh environment.
+Use a fresh 64-bit CPython 3.12 environment. The wheels include the Rust writer. No compiler or pywin32 is needed.
+
+Windows PowerShell
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install dwg-docx==0.1.0
+.\.venv\Scripts\python.exe -m pip install dwg-docx==0.2.0 --only-binary=:all:
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-For a [local installation](docs/package.md), download `dwg_docx-0.1.0-py3-none-any.whl`. The PyPI build corrects one package category from the [original GitHub release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0). The two builds have different [file hashes](CHANGELOG.md) and identical Python code.
+Linux x86-64 · glibc 2.28+
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install dwg-docx==0.2.0 --only-binary=:all:
+.venv/bin/python -m pip check
+```
+
+For offline use, collect the [matching wheel and its dependencies](docs/writer.md). Building from source requires Rust, Cargo and a native linker.
 
 ## Try a round trip
 
-Put a trusted `drawing.dwg` in the current folder. Save the snippet as `demo.py` and run `.\.venv\Scripts\python.exe demo.py`. Use fresh output names each time.
+Put a trusted `drawing.dwg` in the current folder. Save the snippet as `demo.py` and run `.\.venv\Scripts\python.exe demo.py` on Windows or `.venv/bin/python demo.py` on Linux. Use fresh output names each time.
 
 ```python
 from pathlib import Path
@@ -71,7 +85,7 @@ The new A4 report contains the preview and the complete drawing. The example che
 
 ### No drawing handy?
 
-Download `dwg_docx-0.1.0.tar.gz` from the [same release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.1.0). The [source walkthrough](README.en.md#run-the-example) uses [make_sample.py](examples/make_sample.py) to generate a four-hole plate. This is the PNG stored in the resulting DOCX.
+Download `dwg_docx-0.2.0.tar.gz` from the [release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0). The [source walkthrough](README.en.md#run-the-example) uses [make_sample.py](examples/make_sample.py) to generate a four-hole plate. Here is an example preview.
 
 <img src="docs/four-holes.png" width="440" alt="DOCX preview of a rectangular plate with a hole near each corner">
 
@@ -97,9 +111,13 @@ Download `dwg_docx-0.1.0.tar.gz` from the [same release](https://github.com/Suig
 
 Free for personal and commercial use under the [MIT License](LICENSE), including closed-source products. Retain the copyright and permission notices in copies or substantial portions of the software. No registration or feedback is required.
 
+Thanks to the [Noto CJK](https://github.com/notofonts/noto-cjk) project for the fallback font. Keep FONT-LICENSE.txt with the subset.
+
 Special thanks to the [ezdwg](https://github.com/monozukuri-ai/ezdwg) contributors. Your work makes it possible for dwg-docx to read DWG entities and draw previews.
 
 Thank you also to everyone who contributes to [Matplotlib](https://github.com/matplotlib/matplotlib), [NumPy](https://github.com/numpy/numpy), [Pillow](https://github.com/python-pillow/Pillow), [lxml](https://github.com/lxml/lxml), [olefile](https://github.com/decalage2/olefile) and [pywin32](https://github.com/mhammond/pywin32). I couldn't have built this little tool without the work you've shared.
+
+Thanks to [cfb](https://github.com/mdsteele/rust-cfb) and [PyO3](https://github.com/PyO3/pyo3) for making the cross-platform writer possible.
 
 ## 作者寄语
 

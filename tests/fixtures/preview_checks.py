@@ -4,9 +4,11 @@ import json
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
+from dwg_docx.render import _adapter
 from dwg_docx.render._engine import (
     Figure,
     FigureCanvasAgg,
@@ -14,8 +16,40 @@ from dwg_docx.render._engine import (
     draw_dim,
     multileader,
     render,
+    render_text,
 )
 from dwg_docx.render._plot import Linework, fill
+
+
+def text_width_check():
+    """Check actual glyph vertices in local coordinates and after a block transform."""
+    ax = Figure().subplots()
+    row = dict(text="管A12", insert=(10, 12), height=3, rotation=90, _font="arial.ttf")
+    matrix = np.array([[-2, 0, 40], [0, 3, -7], [0, 0, 1]])
+
+    def vertices(**kwargs):
+        render_text(ax, row | kwargs, _metadata(False), "TEXT")
+        return ax.patches[-1].get_path().vertices
+
+    unit = vertices(width=1)
+    checks = []
+    for width in (0.85, 0.9, 1.0, 1.7):
+        # A 90-degree label grows along world Y, with its insertion point fixed.
+        expected = unit.copy()
+        expected[:, 1] = 12 + (unit[:, 1] - 12) * width
+        ordinary = vertices(width=width)
+        identity = vertices(width=width, _matrix=np.eye(3))
+        mirrored = vertices(width=width, _matrix=matrix)
+        target = expected @ matrix[:2, :2].T + matrix[:2, 2]
+        checks.append(
+            [
+                width,
+                float(np.max(abs(ordinary - expected))),
+                float(np.max(abs(identity - ordinary))),
+                float(np.max(abs(mirrored - target))),
+            ]
+        )
+    return checks
 
 
 def trace_check():
@@ -88,6 +122,38 @@ def tolerance_check(narrow=False):
     )
 
 
+def reading_check():
+    """Observe what reaches the text artist in both dimension drawing paths."""
+    pos = (5, 2, 0)
+    note = SimpleNamespace(dxftype="MTEXT", dxf={})
+    line = SimpleNamespace(dxftype="LINE", dxf=dict(start=(0, 0), end=(10, 0)))
+    row = dict(
+        anonymous_block_handle=22,
+        text_midpoint=pos,
+        actual_measurement=10,
+        defpoint2=(0, 0, 0),
+        defpoint3=(10, 0, 0),
+        defpoint=(0, 2, 0),
+    )
+
+    def observe(text, stored, group, handle=22):
+        meta = _metadata(False)
+        cache = {handle: [(1, stored, pos, (0, 0, 1), (1, 0, 0), 0, 1, 5)]} if stored else {}
+        entity = dict(row, text=text, anonymous_block_handle=handle)
+        with patch.object(_adapter.er, "_draw_text", wraps=_adapter.er._draw_text) as draw:
+            draw_dim(Figure().subplots(), entity, cache, meta, {22: group}, {})
+        return [c.args[2] for c in draw.call_args_list], sorted(meta["alerts"])
+
+    return dict(
+        native=observe("L=<>", "L=40", [line, note]),
+        fallback=observe("L=<>", "L=40", [note]),
+        unowned=observe("L=40", "unrelated model text", [], handle=None),
+        conflict=observe("L=40", "L=41", [line, note]),
+        constraint=observe("KEYwidth=40", None, []),
+        unknown=observe("L=<>", None, []),
+    )
+
+
 def check():
     fig = Figure(figsize=(5, 5), dpi=120, facecolor="white")
     canvas = FigureCanvasAgg(fig)
@@ -151,6 +217,8 @@ def check():
     blue = (pixels[:, :, 2] > 220) & (pixels[:, :, 0] < 50)
     return dict(
         trace=trace_check(),
+        widths=text_width_check(),
+        readings=reading_check(),
         solid=solid,
         tolerance=tolerance_check(),
         narrow=tolerance_check(True),

@@ -51,7 +51,7 @@ class PreviewError(DrawingError):
 
 
 class PreviewWarning(UserWarning):
-    """Extraction can recover the DWG, but its preview is missing or damaged."""
+    """A recoverable preview limitation, such as subpixel labels or a damaged image."""
 
 
 class LocationError(DrawingError):

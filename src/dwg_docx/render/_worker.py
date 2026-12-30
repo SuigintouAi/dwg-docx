@@ -1,7 +1,9 @@
 """Single drawing per interpreter. All cache and working files live in a temporary folder."""
 
+import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 
 from ..errors import PreviewError
@@ -11,6 +13,8 @@ def _render():
     try:
         from ._engine import render
         from .curves import Unsupported
+    except PreviewError:
+        raise
     except Exception as exc:
         raise PreviewError(
             "Cannot initialize the renderer or its fonts",
@@ -18,7 +22,8 @@ def _render():
             details=(type(exc).__name__,),
         ) from exc
     try:
-        meta = render("source.dwg", "image.png", detailed=False)
+        review = "review.png" if "--dimension-review" in sys.argv[1:] else None
+        meta = render("source.dwg", "image.png", detailed=False, review=review)
     except Unsupported as exc:
         reason = str(exc)[:100]
         raise PreviewError(
@@ -26,9 +31,12 @@ def _render():
             code="unsupported-geometry",
             details=(reason,),
         ) from exc
-    return {
+    result = {
         k: meta[k] for k in ("pixels", "alerts", "reject", "font_used", "font_changes", "output")
     }
+    if review and not meta["reject"] and "review-small-dimension" in meta["alerts"]:
+        result["review_sha256"] = hashlib.sha256(Path(review).read_bytes()).hexdigest()
+    return result
 
 
 def main():

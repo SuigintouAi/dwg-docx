@@ -1,24 +1,25 @@
 [build-system]
-requires = ["setuptools==75.8.2", "wheel==0.45.1"]
-build-backend = "setuptools.build_meta"
+requires = ["maturin==1.10.2"]
+build-backend = "maturin"
 
 [project]
 name = "dwg-docx"
-version = "0.1.0"
+version = "0.2.0"
 authors = [{name = "SuigintouAi"}]
-license = {file = "LICENSE"}
-description = "Embed DWG drawings with previews in DOCX files, extract drawings and resize objects on Windows."
+license = "MIT AND OFL-1.1"
+license-files = ["LICENSE", "writer/THIRD_PARTY.txt", "FONT-LICENSE.txt"]
+description = "Embed DWG drawings with previews in DOCX files, extract drawings and resize objects."
 readme = "docs/package.md"
 keywords = ["dwg", "docx", "ole", "cad"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "olefile==0.47", "lxml==6.2.1", "pywin32==312",
+  "olefile==0.47", "lxml==6.2.1",
   "ezdwg==0.24.0", "matplotlib==3.11.2", "numpy==2.5.5", "pillow==13.0.0"
 ]
 classifiers = [
   "Development Status :: 4 - Beta",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: Implementation :: CPython",
@@ -31,14 +32,31 @@ Homepage = "https://github.com/SuigintouAi/dwg-docx"
 Source = "https://github.com/SuigintouAi/dwg-docx/tree/main"
 Issues = "https://github.com/SuigintouAi/dwg-docx/issues"
 
-[tool.setuptools]
-package-dir = {"" = "src"}
-include-package-data = false
-
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["dwg_docx", "dwg_docx.*"]
-namespaces = false
+[tool.maturin]
+manifest-path = "writer/Cargo.toml"
+python-source = "src"
+module-name = "dwg_docx._native"
+bindings = "pyo3"
+locked = true
+include = [
+  { path = "MANIFEST.in", format = "sdist" },
+  { path = "README.md", format = "sdist" },
+  { path = "README.zh-CN.md", format = "sdist" },
+  { path = "README.en.md", format = "sdist" },
+  { path = "CHANGELOG.md", format = "sdist" },
+  { path = "CONTRIBUTING.md", format = "sdist" },
+  { path = "SECURITY.md", format = "sdist" },
+  { path = "ROADMAP.md", format = "sdist" },
+  { path = "docs/*.md", format = "sdist" },
+  { path = "docs/four-holes.png", format = "sdist" },
+  { path = "examples/*.py", format = "sdist" },
+  { path = "requirements/*.txt", format = "sdist" },
+  { path = "scripts/check_distribution.py", format = "sdist" },
+  { path = "scripts/subset_font.py", format = "sdist" },
+  { path = "scripts/setup.ps1", format = "sdist" },
+  { path = "scripts/verify.py", format = "sdist" },
+  { path = "tests/**/*.py", format = "sdist" },
+]
 
 [tool.ruff]
 target-version = "py312"

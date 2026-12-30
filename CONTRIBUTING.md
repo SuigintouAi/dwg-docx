@@ -19,7 +19,7 @@
 
 ## 在本机验证改动
 
-在 Windows x64、CPython 3.12 的 PowerShell 中，从源码目录运行。脚本通过已配置的 Python 包源安装依赖。
+在 Windows x64、CPython 3.12 的 PowerShell 中，先准备 Rust、Cargo 和 MSVC 链接工具，再从源码目录运行。脚本通过已配置的 Python 包源安装依赖。
 
 ```powershell
 .\scripts\setup.ps1 -Online
@@ -27,6 +27,20 @@ $py = '.\.venv\Scripts\python.exe'
 & $py -I -B scripts/verify.py
 & $py -I -m unittest discover -s tests -v
 ```
+
+### Existing documents · 已有文档的独立验证
+
+Source builds use Rust, Cargo and maturin. On Linux, use CPython 3.12 and a suitable native linker. Install with `python -m pip install -e .` and `python -m pip install -r requirements/dev.txt`. See [wheel installation](docs/writer.md) to skip compilation. The quick check exercises the bundled writer. The following subset only reads and fits existing objects.
+
+Linux 源码安装需 CPython 3.12、Rust、Cargo 和链接工具。安装 [wheel](docs/writer.md) 无需编译。两端快检均会调用内置扩展。以下子集只检查已有文档的枚举、提取与适配。
+
+```text
+python -I -B -m unittest discover -s tests -p test_portable.py -v
+```
+
+Use a temporary directory that supports hard links to exercise exclusive output on Linux. A filesystem that refuses hard links must leave the existing destination intact. On Windows, two additional hard-link checks can be skipped if the temporary directory denies this operation.
+
+Linux 验证需选择允许硬链接的临时目录。文件系统拒绝硬链接时，已有文件应保持不变。Windows 的临时目录若禁止硬链接，两项额外的硬链接检查会显示跳过。
 
 如需检查格式，可在上述环境运行以下命令。
 

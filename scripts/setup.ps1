@@ -31,8 +31,13 @@ if (-not $Online) {
     if (@(Get-ChildItem -LiteralPath $Cache -File | Where-Object { $_.Name -notin ($Names + 'manifest.json') }).Count) {
         throw 'Unexpected file in local wheel cache'
     }
-    $Options = @('--no-index','--find-links',$Cache)
+    $BuildWheel = Join-Path $Cache 'build\maturin-1.10.2-py3-none-win_amd64.whl'
+    if ((Get-FileHash -LiteralPath $BuildWheel -Algorithm SHA256).Hash -ne 'DA777766FD584440DC9FECD30059A94F85E4983F58B09E438AE38EE4B494024C') {
+        throw 'Unexpected maturin build wheel'
+    }
+    $Options = @('--no-index','--find-links',$Cache,'--find-links',(Split-Path -Parent $BuildWheel))
 }
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {throw 'Building from source requires Rust and Cargo.'}
 if (-not (Test-Path -LiteralPath $HomePath)) {
     Invoke-CheckedPython $Python @('-I','-m','venv',$HomePath)
 }
@@ -40,11 +45,14 @@ if (-not (Test-Path -LiteralPath (Join-Path $HomePath 'pyvenv.cfg'))) {throw 'Un
 Invoke-CheckedPython $Exe @('-I','-c',$Check)
 Invoke-CheckedPython $Exe @('-I','-c','import sys; assert sys.prefix!=sys.base_prefix')
 $PipArgs = @('-I','-m','pip','--disable-pip-version-check','install') + $Options
-Invoke-CheckedPython $Exe ($PipArgs + @('-r',$Pins,'setuptools==75.8.2','wheel==0.45.1'))
-# Setuptools treats braces in some sandbox TEMP paths as substitutions.
+Invoke-CheckedPython $Exe ($PipArgs + @('-r',$Pins,'maturin==1.10.2'))
 $OldTemp = $env:TEMP
 $OldTmp = $env:TMP
+$OldOffline = $env:CARGO_NET_OFFLINE
+$OldPath = $env:PATH
 try {
+    if (-not $Online) { $env:CARGO_NET_OFFLINE = 'true' }
+    $env:PATH = (Join-Path $HomePath 'Scripts') + ';' + $OldPath
     $BuildTemp = Join-Path $HomePath 'build-temp'
     [void][IO.Directory]::CreateDirectory($BuildTemp)
     $env:TEMP = $BuildTemp
@@ -53,6 +61,8 @@ try {
 } finally {
     $env:TEMP = $OldTemp
     $env:TMP = $OldTmp
+    $env:CARGO_NET_OFFLINE = $OldOffline
+    $env:PATH = $OldPath
 }
 Invoke-CheckedPython $Exe @('-I','-m','pip','--disable-pip-version-check','check')
 Invoke-CheckedPython $Exe @('-I','-B','-X','utf8',(Join-Path $PSScriptRoot 'verify.py'))

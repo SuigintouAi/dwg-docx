@@ -7,6 +7,9 @@
 /.venv*/
 /dist/
 /build/
+/writer/target/
+*.pyd
+*.so
 *.egg-info/
 __pycache__/
 *.py[cod]

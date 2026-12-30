@@ -2,9 +2,11 @@
 
 import collections
 import functools
+import json
 import math
 import os
 import re
+from pathlib import Path as FilePath
 
 import numpy as np
 from matplotlib import font_manager as fm
@@ -17,18 +19,23 @@ from matplotlib.transforms import Affine2D
 from . import _adapter
 from ._adapter import ink
 from ._plot import LW, solid
+from ._visibility import Label
 from .curves import Unsupported, expand, sample_arc
-from .dimensions import centered_gap, stored_label
-from .fonts import NAMES, Candidates
+from .dimensions import centered_gap, stored_label, usable_raw_label
+from .fonts import Candidates
 
 if os.environ.get("DWG_DOCX_CHILD") != "1":
     raise ImportError("Use the isolated preview API")
 
-db = Candidates(custom=os.environ.get("DWG_DOCX_FONTS") or None)
+mapping = FilePath("font-map.json")
+db = Candidates(
+    custom=os.environ.get("DWG_DOCX_FONTS") or None,
+    overrides=json.loads(mapping.read_text("utf8")) if mapping.is_file() else None,
+)
 os.environ.pop("MPL_IGNORE_SYSTEM_FONTS", None)
-for f in db.files[:6]:
-    if f is not None:
-        fm.fontManager.addfont(str(f))
+for file in db.files[:6]:
+    if file is not None:
+        fm.fontManager.addfont(str(file))
 if db.faces[2] is None:
     rcParams["font.family"] = "DejaVu Sans"
 props = db.props
@@ -36,11 +43,11 @@ glyph = db.index
 
 
 @functools.lru_cache(maxsize=4096)
-def linepath(t, latin=False):
+def linepath(t, choice):
     # Separate runs use verified font files, so a missing SimSun glyph cannot silently become tofu.
     runs = []
     for c in t:
-        j = glyph(c, latin)
+        j = glyph(c, choice)
         if runs and j == runs[-1][0]:
             runs[-1][1] += c
         else:
@@ -64,25 +71,57 @@ def advance(t, j):
     )
 
 
+def _review_style(q, name, meta):
+    if name.casefold().endswith(".shx"):
+        meta["alerts"].add("review-shx")
+    if q.get("style_handle") in meta.get("bigfonts", {}):
+        meta["alerts"].add("review-bigfont")
+
+
 def _text_font(q, text, meta):
     font = q.get("_font", "")
-    if font not in ("arial.ttf", "simsun.ttf", "microsoft yahei.ttf", "msyh.ttc"):
-        meta["alerts"].add("unknown-font")
     latin = False
-    if not re.search(r"\\[fF]", q.get("raw_text", "") or ""):
+    raw = q.get("raw_text", "") or ""
+    if not re.search(r"\\[fF]", raw):
         if font in ("microsoft yahei.ttf", "msyh.ttc"):
             latin = "yahei"
         elif font == "arial.ttf":
             latin = True
+    else:
+        font = _inline_font(raw, font, meta)
+    choice = db.select(font, latin)
+    if choice.index is None and choice.name not in (
+        "simsun",
+        "宋体",
+        "arial.ttf",
+        "simsun.ttf",
+        "microsoft yahei.ttf",
+        "msyh.ttc",
+    ):
+        meta["alerts"].add("unknown-font")
+    _review_style(q, font, meta)
     if latin is True and re.search("[A-Za-z0-9]", text):
         meta["latin_labels"] += 1
     for c in text:
         if c.isspace():
             continue
-        j = glyph(c, latin)
+        j = glyph(c, choice)
         if j and "fallback" in meta:
-            meta["fallback"][c + " " + NAMES[j]] += 1
-    return latin
+            meta["fallback"][c + " " + db.names[j]] += 1
+    return choice
+
+
+def _inline_font(raw, default, meta):
+    """Only a single leading directive can safely apply to a whole label."""
+    names = re.findall(r"\\[fF]([^;|]+)(?:\|[^;]*)?;", raw)
+    if (
+        len(names) == 1
+        and raw.lstrip("{ ").startswith(("\\f", "\\F"))
+        and "}" not in raw.rstrip("} ")
+    ):
+        return names[0]
+    meta["alerts"].add("review-font-runs")
+    return default
 
 
 def _text_scale(q, kind, latin, text, height, meta):
@@ -92,7 +131,8 @@ def _text_scale(q, kind, latin, text, height, meta):
         stretch = 1.0
     size = height * (1.39 if latin and text.isascii() else 1.25 if kind == "MTEXT" else 1.4)
     sx = size * stretch
-    if kind == "ATTRIB" or (kind == "TEXT" and "_matrix" in q):
+    # Width is local to the glyphs, before rotation and any INSERT transform.
+    if kind in ("ATTRIB", "TEXT"):
         sx *= q.get("width", 1.0)
         if q.get("text_generation_flag") or q.get("oblique"):
             meta["alerts"].add("review-text-style")
@@ -100,13 +140,13 @@ def _text_scale(q, kind, latin, text, height, meta):
     return size, sx, stretch
 
 
-def _wrap_lines(text, height, latin, size, stretch, limit) -> list[str]:
+def _wrap_lines(text, height, choice, size, stretch, limit) -> list[str]:
     def width(s):
         # Wrap on typographic advances at nominal CAD cap height, before drawing visible outlines.
-        nominal = height / linepath("H", latin).get_extents().height
+        nominal = height / linepath("H", choice).get_extents().height
         if "\n" not in text and re.search(r"[\u4e00-\u9fff]", text):
-            nominal = height * 1.39 if latin is True else size
-        return sum(advance(c, glyph(c, latin)) for c in s) * nominal * stretch
+            nominal = height * 1.39 if choice.latin is True else size
+        return sum(advance(c, glyph(c, choice)) for c in s) * nominal * stretch
 
     pieces = []
     for line in text.splitlines():
@@ -125,10 +165,10 @@ def _wrap_lines(text, height, latin, size, stretch, limit) -> list[str]:
     return pieces
 
 
-def _outlines(pieces, latin, sx, size, limit, att, meta):
+def _outlines(pieces, choice, sx, size, limit, att, meta):
     shift = []
     for i, s in enumerate(pieces):
-        path = linepath(s, latin)
+        path = linepath(s, choice)
         if path is None:
             continue
         b = path.get_extents()
@@ -151,14 +191,14 @@ def render_text(ax, q, meta, kind):
     text = str(q.get("text", "")).replace("\\P", "\n")
     if not text.strip():
         return
-    latin = _text_font(q, text, meta)
+    choice = _text_font(q, text, meta)
     height = q.get("char_height") or q.get("height") or 1.0
     rotation = float(q.get("rotation", 0))
     att = q.get("attachment_point", 0)
     limit = float(q.get("rect_width") or 0)
-    size, sx, stretch = _text_scale(q, kind, latin, text, height, meta)
-    pieces = _wrap_lines(text, height, latin, size, stretch, limit)
-    p = _outlines(pieces, latin, sx, size, limit, att, meta)
+    size, sx, stretch = _text_scale(q, kind, choice.latin, text, height, meta)
+    pieces = _wrap_lines(text, height, choice, size, stretch, limit)
+    p = _outlines(pieces, choice, sx, size, limit, att, meta)
     if p is None:
         return
     b = p.get_extents()
@@ -202,6 +242,7 @@ def multileader(ax, d, meta, styles, names):
         rotation=math.degrees(text.get("rotation", 0)),
         rect_width=text.get("width"),
         char_height=ctx["text_height"],
+        style_handle=text.get("style_handle") or d.get("text_style_handle"),
         _font=styles.get(text.get("style_handle") or d.get("text_style_handle"), ""),
         _color=ink(ax, d, text.get("color")),
     )
@@ -328,20 +369,32 @@ def _dimension_record(q, cache, meta):
     row = dict(q)
     flag = "raw"
     label = None
-    match = stored_label(q, cache.get(row.get("anonymous_block_handle"), []))
+    # Unowned model-space MTEXT is indexed under None, never a dimension's label.
+    handle = row.get("anonymous_block_handle")
+    candidates = cache.get(handle, ()) if handle is not None else ()
+    match = stored_label(q, candidates)
     if match:
         label, fields = match
         row.update(fields)
         flag = "anonymous-mtext"
     if flag == "raw":
         meta["alerts"].add("dimension-needs-review")
-        if not row.get("text") or "<>" in row["text"]:
+        if not usable_raw_label(row.get("text"), candidates):
             row["text"] = "?"
             meta["alerts"].add("unresolved-dimension")
     if row.get("dimtype") == "ALIGNED":
         u, v = row["defpoint2"], row["defpoint3"]
         row["angle"] = math.degrees(math.atan2(v[1] - u[1], v[0] - u[0]))
     return row, label, flag
+
+
+def _dimension_face(group, meta):
+    for e in group:
+        if e.dxftype == "MTEXT":
+            face = e.dxf.get("_font", "")
+            _review_style(e.dxf, face, meta)
+            return face
+    return ""
 
 
 def _native_dimension(ax, group, row, defs, meta, label):
@@ -363,11 +416,11 @@ def _native_dimension(ax, group, row, defs, meta, label):
         meta["arrows"].append(arrowheads)
         if row.get("dimtype") == "ALIGNED":
             meta.setdefault("aligned", []).append(arrowheads)
-    face = next((e.dxf.get("_font", "") for e in group if e.dxftype == "MTEXT"), "")
+    face = _dimension_face(group, meta)
     pref = 0 if face == "simsun.ttf" else 4 if re.search("[a-z]", row["text"], re.I) else 2
     # The solid arrowheads are also patches; count only the actual dimension label.
     n = len(ax.patches)
-    with rc_context({"font.family": db.dimension(row["text"], pref)}):
+    with rc_context({"font.family": db.dimension(row["text"], pref, face)}):
         if label.upper:
             _stacked_label(ax, label, row)
             meta["alerts"].add("review-dimension-stack")
@@ -393,7 +446,8 @@ def draw_dim(ax, q, cache, meta, parts, defs):
         if label is not None and label.upper:
             raise Unsupported("dimension-stack-geometry")
         meta["alerts"].add("dimension-symbols")
-        with rc_context({"font.family": db.dimension(row.get("text") or "?", 2)}):
+        face = _dimension_face(group, meta)
+        with rc_context({"font.family": db.dimension(row.get("text") or "?", 2, face)}):
             _adapter.draw_dimension(ax, row, LW * 0.65)
     width_scale = 1.0
     if len(ax.patches) == n:
@@ -402,8 +456,13 @@ def draw_dim(ax, q, cache, meta, parts, defs):
         width_scale = _fit_dimension_label(ax.patches[-1], row, group)
         if width_scale < 1:
             meta["alerts"].add("review-dimension-width")
-    if native and row["char_height"]:
-        meta.setdefault("label_heights", []).append(row["char_height"])
+    if len(ax.patches) > n and "label_paths" in meta:
+        angle = row.get("text_rotation")
+        if angle is None:
+            angle = row.get("angle") or 0
+        meta["label_paths"].append(
+            Label(q.get("_handle"), ax.patches[-1], angle, row.get("char_height"))
+        )
     if "dimensions" not in meta:
         return
     meta["dimensions"].append(

@@ -39,6 +39,20 @@ def fit(w, h, limits):
     return dims
 
 
+def _fit_existing(w, h, current, limits):
+    # The shorter axis may have rounded down on a previous fit. Either axis
+    # could have been the exact constraint. Never relax either new limit.
+    a, b = current
+    if (
+        a <= limits[0]
+        and b <= limits[1]
+        and current == (round(a, 2), round(b, 2))
+        and (round(h * (a / w), 2) == b or round(w * (b / h), 2) == a)
+    ):
+        return current
+    return fit(w, h, (min(limits[0], a), min(limits[1], b)))
+
+
 def native(w, h):
     if not 1 <= w / h <= 2:
         raise DocumentError("Unexpected preview aspect ratio")
@@ -62,6 +76,24 @@ def _preview_extent(ob, data: bytes) -> tuple[int, int]:
     return w, h
 
 
+def _resize(ob, shape, item, limits):
+    if shape is None or not item.width_pt or not item.height_pt:
+        raise DocumentError("Expected exactly one positive width and height in points")
+    w, h = _preview_extent(ob, item.preview or b"")
+    current = item.width_pt, item.height_pt
+    dims = _fit_existing(w, h, current, limits)
+    if dims == current:
+        return item
+    style = shape.get("style")
+    for axis, value in zip(("width", "height"), dims, strict=True):
+        pattern = r"((?:^|;)\s*" + axis + r"\s*:\s*)\d+(?:\.\d+)?pt(?=\s*(?:;|$))"
+        style, n = re.subn(pattern, lambda m: m[1] + f"{value:.2f}pt", style, flags=re.I)
+        if n != 1:
+            raise DocumentError("Ambiguous dimensions")
+    shape.set("style", style)
+    return replace(item, width_pt=dims[0], height_pt=dims[1])
+
+
 def fit_drawings(
     document: File,
     output: File,
@@ -78,31 +110,20 @@ def fit_drawings(
         pkg = Package(src)
         pkg.writable()
         items = drawings(pkg, previews="required")
-    if index is not None and (type(index) is not int or not 0 <= index < len(items)):
-        raise LocationError("Drawing index out of range")
-    changed = []
-    for i, (ob, ole, shape) in enumerate(entries(pkg)):
-        if index is not None and i != index:
-            continue
-        item = items[i]
-        if shape is None or not item.width_pt or not item.height_pt:
-            raise DocumentError("Cannot determine inline size in points")
-        w, h = _preview_extent(ob, item.preview or b"")
-        dims = fit(w, h, (min(limits[0], item.width_pt), min(limits[1], item.height_pt)))
-        if dims == (item.width_pt, item.height_pt):
-            continue
-        style = shape.get("style")
-        for axis, value in zip(("width", "height"), dims, strict=True):
-            pattern = r"((?:^|;)\s*" + axis + r"\s*:\s*)\d+(?:\.\d+)?pt(?=\s*(?:;|$))"
-            style, n = re.subn(pattern, lambda m: m[1] + f"{value:.2f}pt", style, flags=re.I)
-            if n != 1:
-                raise DocumentError("Ambiguous dimensions")
-        shape.set("style", style)
-        items[i] = replace(item, width_pt=dims[0], height_pt=dims[1])
-        changed.append(i)
-    result = pkg.encode() if changed else src
-    restored = drawings(Package(result), previews="required")
-    if restored != items:
-        raise DocumentError("Resize verification failed")
+        if index is not None and (type(index) is not int or not 0 <= index < len(items)):
+            raise LocationError("Drawing index out of range")
+        changed = []
+        for i, (ob, _, shape) in enumerate(entries(pkg)):
+            if index is not None and i != index:
+                continue
+            with input_context(index=i):
+                resized = _resize(ob, shape, items[i], limits)
+            if resized != items[i]:
+                items[i] = resized
+                changed.append(i)
+        result = pkg.encode() if changed else src
+        restored = drawings(Package(result), previews="required")
+        if restored != items:
+            raise DocumentError("Resize verification failed")
     publish(dest, result)
     return FitResult(dest, tuple(changed))

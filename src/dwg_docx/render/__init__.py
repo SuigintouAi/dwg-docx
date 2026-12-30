@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .. import _limits
 from ..errors import PreviewError
+from ._font_sources import normalize_map
 
 
 def _strings(value):
@@ -66,19 +67,24 @@ def _result(folder):
     return png, meta
 
 
-def preview(data: bytes, font_dir=None):
+def preview(data: bytes, font_dir=None, *, font_map=None, _review=False):
     if len(data) > _limits.DWG_BYTES:
         raise PreviewError(f"DWG exceeds {_limits.DWG_BYTES} bytes", code="dwg-too-large")
     if not _limits.has_dwg_header(data):
         raise PreviewError("Missing or invalid DWG header or payload", code="invalid-dwg")
     if data[:6] not in (b"AC1027", b"AC1032"):
         raise PreviewError("Expected an AC1027 or AC1032 DWG", code="unsupported-version")
+    if font_dir is not None and Path(font_dir).as_posix().startswith("//"):
+        raise ValueError("Use a local font directory")
     fonts = Path(font_dir).resolve(strict=True) if font_dir is not None else None
     if fonts is not None and not fonts.is_dir():
         raise NotADirectoryError(fonts)
+    mapping = normalize_map(font_map)
     with tempfile.TemporaryDirectory(prefix="dwg-preview-") as tmp:
         folder = Path(tmp)
         (folder / "source.dwg").write_bytes(data)
+        if mapping:
+            (folder / "font-map.json").write_text(json.dumps(mapping), encoding="utf8")
         env = dict(
             os.environ,
             DWG_DOCX_CHILD="1",
@@ -88,9 +94,12 @@ def preview(data: bytes, font_dir=None):
             OPENBLAS_NUM_THREADS="1",
             OMP_NUM_THREADS="1",
         )
+        command = [sys.executable, "-I", "-B", "-X", "utf8", "-m", "dwg_docx.render._worker"]
+        if _review:
+            command.append("--dimension-review")
         try:
             run = subprocess.run(
-                [sys.executable, "-I", "-B", "-X", "utf8", "-m", "dwg_docx.render._worker"],
+                command,
                 cwd=folder,
                 env=env,
                 timeout=120,
@@ -109,4 +118,20 @@ def preview(data: bytes, font_dir=None):
                 code="renderer-exit",
                 details=(str(run.returncode),),
             )
-        return _result(folder)
+        return _with_review(folder, _review)
+
+
+def _with_review(folder, requested):
+    png, meta = _result(folder)
+    if requested and "review-small-dimension" in meta["alerts"]:
+        invalid = PreviewError("Invalid dimension review image", code="renderer-result")
+        try:
+            sheet = _limits.read_bounded(folder / "review.png", 24 * _limits.MIB, invalid)
+        except FileNotFoundError as exc:
+            raise invalid from exc
+        if not sheet.startswith(b"\x89PNG\r\n\x1a\n") or hashlib.sha256(
+            sheet
+        ).hexdigest() != meta.get("review_sha256"):
+            raise invalid
+        meta["review_png"] = sheet
+    return png, meta

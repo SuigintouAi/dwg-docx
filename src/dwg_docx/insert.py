@@ -1,18 +1,20 @@
 """Build a native drawing object, keeping the input document untouched."""
 
+import warnings
+from collections.abc import Mapping
 from dataclasses import replace
 
 from lxml import etree as E
 
 from ._limits import read_document, read_drawing
-from ._template import CID, MC, OFFICE, R, V, W, blank, picdef
-from .errors import DocumentError, LocationError, input_context
+from ._template import MC, OFFICE, R, V, W, blank, picdef
+from ._writer import select_writer
+from .errors import DocumentError, LocationError, PreviewWarning, input_context
 from .extract import drawings
 from .models import File, InsertResult, Paragraph, TableCell
 from .package import Package, fresh, output_path, publish
 from .render import preview
 from .sizing import bounds, fit, native
-from .storage import build_ole_bin
 
 
 def _child(parent, name, index):
@@ -73,7 +75,7 @@ def _needs_picture_type(document):
     return not defs
 
 
-def _write(source, drawing, output, target, width, height, font_dir):
+def _write(source, drawing, output, target, width, height, font_dir, font_map):
     dest = output_path(output)
     limits = bounds(width, height)
     package = Package(source)
@@ -83,11 +85,19 @@ def _write(source, drawing, output, target, width, height, font_dir):
     define_picture = _needs_picture_type(package.document)
     with input_context(drawing):
         data = read_drawing(drawing)
-        png, meta = preview(data, font_dir)
+        write_storage = select_writer()
+        png, meta = preview(data, font_dir, font_map=font_map)
+        if "review-subpixel-dimension" in meta["alerts"]:
+            warnings.warn(
+                "Some dimension labels measure less than one pixel in the preview and may "
+                "disappear. Review the original DWG before sharing.",
+                PreviewWarning,
+                stacklevel=3,
+            )
+        binary = write_storage(data)
     w, h = meta["pixels"]
     a, b = fit(w, h, limits)
     ex, ey = native(w, h)
-    binary = build_ole_bin(data, CID)
     rb = package.attach(
         "embeddings/oleObject",
         ".bin",
@@ -146,9 +156,8 @@ def _write(source, drawing, output, target, width, height, font_dir):
     if before != [replace(q, index=i) for i, q in enumerate(previous)]:
         raise DocumentError("Insertion changed another drawing")
     publish(dest, result)
-    warnings = list(meta["alerts"])
-    warnings.extend(meta["font_changes"])
-    return InsertResult(dest, oid, a, b, tuple(warnings), tuple(meta["font_used"]))
+    notices = (*meta["alerts"], *meta["font_changes"])
+    return InsertResult(dest, oid, a, b, notices, tuple(meta["font_used"]))
 
 
 def create_docx(
@@ -158,9 +167,10 @@ def create_docx(
     max_width_pt: float = 420,
     max_height_pt: float = 580,
     font_dir: File | None = None,
+    font_map: Mapping[str, File] | None = None,
 ) -> InsertResult:
     """Create an A4 document from one local DWG. No template is needed."""
-    return _write(blank(), drawing, output, None, max_width_pt, max_height_pt, font_dir)
+    return _write(blank(), drawing, output, None, max_width_pt, max_height_pt, font_dir, font_map)
 
 
 def insert_dwg(
@@ -172,9 +182,17 @@ def insert_dwg(
     max_width_pt: float = 420,
     max_height_pt: float = 580,
     font_dir: File | None = None,
+    font_map: Mapping[str, File] | None = None,
 ) -> InsertResult:
     """Insert at a specified empty paragraph, or append at the end of the main body."""
     with input_context(document):
         return _write(
-            read_document(document), drawing, output, target, max_width_pt, max_height_pt, font_dir
+            read_document(document),
+            drawing,
+            output,
+            target,
+            max_width_pt,
+            max_height_pt,
+            font_dir,
+            font_map,
         )

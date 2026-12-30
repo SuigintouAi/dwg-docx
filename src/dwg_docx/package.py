@@ -5,8 +5,10 @@ import io
 import os
 import posixpath
 import tempfile
+import warnings
 import zipfile
 import zlib
+from functools import cached_property
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -45,6 +47,27 @@ def _conflict(dest):
     return FileExistsError(errno.EEXIST, "Output already exists", os.fspath(dest))
 
 
+class _CleanupWarning(RuntimeWarning):
+    """A complete destination and its leftover temporary name refer to the same file."""
+
+    def __init__(self, dest, tmp):
+        super().__init__(f"Output committed. Could not remove temporary hard link {tmp.name}")
+        self.completed_paths = (dest,)
+        self.temporary_path = tmp
+
+
+def _commit(tmp, dest):
+    try:
+        if os.name == "nt":
+            os.rename(tmp, dest)
+        else:
+            os.link(tmp, dest)
+    except OSError as exc:
+        if isinstance(exc, FileExistsError) or os.path.lexists(dest):
+            raise _conflict(dest) from exc
+        raise
+
+
 def publish(dest, data):
     """Publish a complete file exclusively. Existing output always wins a race."""
     f = tempfile.NamedTemporaryFile(prefix=".dwg-", dir=dest.parent, delete=False)
@@ -54,20 +77,19 @@ def publish(dest, data):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
+        _commit(tmp, dest)
+    except BaseException as primary:
         try:
-            if os.name == "nt":
-                # Windows rename is exclusive. Never replace or delete a competing file.
-                os.rename(tmp, dest)
-                tmp = None
-            else:
-                os.link(tmp, dest)
-        except OSError as exc:
-            if isinstance(exc, FileExistsError) or os.path.lexists(dest):
-                raise _conflict(dest) from exc
-            raise
-    finally:
-        if tmp is not None:
             tmp.unlink(missing_ok=True)
+        except OSError as cleanup:
+            primary.add_note(f"Temporary file cleanup failed for {tmp}: {cleanup}")
+        raise
+    # The destination already exists. Never retry, roll back or report a failed write.
+    if os.name != "nt":
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            warnings.warn(_CleanupWarning(dest, tmp), stacklevel=2)
 
 
 def fresh(prefix, used, start=1, suffix=""):
@@ -85,6 +107,17 @@ def _part_name(target, base):
     if name == ".." or name.startswith("../"):
         raise DocumentError("Relationship target outside package")
     return name
+
+
+def _internal_targets(relationships, base):
+    if relationships.tag != "{" + PR + "}Relationships":
+        raise DocumentError("Invalid package relationships")
+    for rel in relationships.findall("{" + PR + "}Relationship"):
+        if rel.get("TargetMode", "Internal") == "External":
+            continue
+        path = rel.get("Target", "").partition("#")[0]
+        if path:
+            yield _part_name(path, base).casefold()
 
 
 class Package:
@@ -160,16 +193,21 @@ class Package:
             raise DocumentError("Missing document part")
         return part
 
+    @cached_property
+    def _reserved_targets(self):
+        # Relationship IDs are local, but even missing targets reserve package-wide names.
+        # Only the main relationships change during insertion. New targets are in parts.
+        targets = set(_internal_targets(self.rels, "word"))
+        for name, data in self.parts.items():
+            folder, leaf = posixpath.split(name)
+            base, container = posixpath.split(folder)
+            if name != RELS and container.lower() == "_rels" and leaf.lower().endswith(".rels"):
+                targets.update(_internal_targets(xml(data), base))
+        return targets
+
     def attach(self, prefix, suffix, kind, mime, data):
-        occupied = {k.casefold() for k in self.parts}
-        occupied.update(x.get("PartName", "").lstrip("/").casefold() for x in self.types)
-        # A new part or ID must not turn an unrelated dangling reference into a live one.
-        for rel in self.by_id.values():
-            if rel.get("TargetMode", "Internal") == "Internal":
-                # Unrelated links may target a bookmark within their part.
-                path = rel.get("Target", "").partition("#")[0]
-                if path:
-                    occupied.add(_part_name(path, "word").casefold())
+        occupied = self._reserved_targets.union(k.casefold() for k in self.parts)
+        occupied.update(unquote(x.get("PartName", "")).lstrip("/").casefold() for x in self.types)
         part = fresh("word/" + prefix.lower(), occupied, suffix=suffix)
         part = "word/" + prefix + part[len("word/" + prefix) :]
         reserved = {

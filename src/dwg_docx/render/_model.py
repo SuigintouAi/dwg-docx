@@ -8,7 +8,7 @@ import ezdwg
 
 from ..errors import PreviewError
 from . import _adapter
-from .curves import Unsupported, attribute_index, expand
+from .curves import Unsupported, attribute_index, expand, without_hidden_attributes
 
 
 def extract_blocks(doc, src):
@@ -68,12 +68,29 @@ class Model:
     parts: dict
 
 
+def _fit_records(entities, src, meta):
+    handles = {e.handle for e in entities if e.dxftype == "SPLINE" and e.dxf.get("scenario") == 2}
+    if not handles:
+        return {}
+    records = _adapter.spline_records(src)
+    if not handles.issubset(records):
+        meta["alerts"].add("review-spline-tangents")
+    return records
+
+
 def read_model(src: str, meta: dict) -> Model:
     try:
         doc = ezdwg.read(src)
         if doc.conversion:
             raise Unsupported("conversion")
-        entities = list(doc.modelspace().query())
+        roots = list(doc.modelspace().query())
+        # Keep invisible attributes for matching visible owners, but never count
+        # hidden geometry as a required block or spline.
+        entities = [
+            e
+            for e in without_hidden_attributes(roots)
+            if e.dxftype == "ATTRIB" or not e.dxf.get("invisible")
+        ]
     except Unsupported:
         raise
     except Exception as exc:
@@ -90,10 +107,8 @@ def read_model(src: str, meta: dict) -> Model:
         except Exception as ex:
             raise Unsupported("block-index") from ex
     entities = _expand_inserts(entities, doc, defs, meta, src)
-    fits = {}
-    if any(e.dxftype == "SPLINE" and len(e.dxf.get("fit_points", ())) == 2 for e in entities):
-        fits = _adapter.spline_records(src)
-    textstyles = _adapter.text_styles(src)
+    fits = _fit_records(entities, src, meta)
+    textstyles = _adapter.text_styles(src, meta)
     if meta["detailed"]:
         meta["textstyles"] = textstyles
     arrow_names = _adapter.block_names(src) if "MULTILEADER" in meta["types"] else {}

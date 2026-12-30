@@ -20,9 +20,9 @@ When I open an old report, I want to see the drawing. When I need to change a di
 
 **哪些事情留给使用者。** 库可以独立使用，不捆绑原业务软件，也不依赖旧工作区。用什么报告模板、配什么桌面软件，都由使用者决定。闭源商业套件的功能范围不作为项目的对标目标。
 
-**Under investigation.** Linux servers are the next compatibility question. See the [Windows test record](compatibility.md) and [planned checks](../ROADMAP.md). DXF and other CAD object types remain out of scope. Changing a file extension cannot turn another format into a valid DWG stream.
+**0.2.0** · Windows and Linux use the same [Rust writer](writer.md). See the [tested environments](compatibility.md) and [planned checks](../ROADMAP.md). DXF and other CAD object types remain out of scope. Changing a file extension cannot turn another format into a valid DWG stream.
 
-**待研究。** 接下来优先研究 Linux 服务器上的自动化使用。详见[现有 Windows 验证记录](compatibility.md)和[后续验证计划](../ROADMAP.md)。暂不扩展到 DXF 或其他 CAD 对象。不能把其他格式改个扩展名就写入 DWG 数据流。
+**0.2.0** · Windows 和 Linux 共用[同一套 Rust 写入器](writer.md)。详见[验证范围](compatibility.md)和[后续验证计划](../ROADMAP.md)。暂不扩展到 DXF 或其他 CAD 对象。不能把其他格式改个扩展名就写入 DWG 数据流。
 
 ## What counts as a saved drawing · 怎样才算真的保存了
 
@@ -78,11 +78,11 @@ Before adding a component, check its public API, license, offline installation, 
 | Before insertion · 插入前 | Identify fonts needed for this preview and predict substitutions. Check block text, attributes, dimensions, leaders and inline formatting in multiline text. Flag unresolved references. | 判断本次预览涉及哪些字体，预计会用什么替代。检查块内文字、属性、标注、引线和多行文字中的局部字体设置。无法确认的引用单独列出。 |
 | After rendering · 渲染后 | Report the fonts actually used, substitutions and missing glyphs. Even an installed font may lack a character. | 记录实际用到的字体、替代情况和缺失字形。找到了字体文件，仍可能少某个字符。 |
 
-### Proposed matching rules · 建议的匹配规则
+### Local font matching · 本地字体匹配规则
 
-**Use the same rules for checking and drawing.** Try an explicit mapping first, then a matching name in the user's font directory, then system fonts, then a fallback. If names collide, ask for a specific file. Before bundling any fallback, check character coverage and redistribution rights.
+**Drawing comes first.** The renderer checks actual glyph coverage, starting with the caller’s mapping. It tries local fonts before opening the [renamed OFL subset](dependencies.md). A future preflight should share these rules.
 
-**预检和绘制用同一套规则。** 先查用户指定的映射，再查用户目录里的同名字体，然后查系统字体，最后试备用字体。遇到同名冲突，提示用户指定文件。要不要随库附带备用字体，还要核实字符覆盖范围和再分发许可。
+**以绘制时的字形为准。** 渲染器从用户指定的映射开始检查实际字形覆盖范围，本地候选仍然缺字时才打开[随包的改名字体子集](dependencies.md)。如果以后增加预检，应与绘制共用这套规则。
 
 **Tell the user what changed.** Report substitutions, including approximations for SHX text. `unknown-font` alone doesn't prove a character is missing. If a required symbol such as `±`, `°` or `≤` still can't be drawn, stop generating the report and identify the missing character. Keep the recovery rules for existing reports.
 
@@ -94,9 +94,9 @@ Before adding a component, check its public API, license, offline installation, 
 
 ### Would a separate API help? · 需要单独的接口吗？
 
-Before adding one, try a batch of drawings. Can we tell the user which fonts to supply before creating any reports? If that proves useful, `inspect_fonts()` could return a Python result that can be serialized to JSON. `font_map` is a possible name for explicit mappings. Both names and the result fields are tentative. General DWG queries belong with the parser.
+The renderer uses [`font_map`](api.md) for explicit local substitutions. A separate `inspect_fonts()` operation remains a proposal. It would need to help someone prepare a batch of drawings before creating any reports. General DWG queries belong with the parser.
 
-先拿一批图纸试试。能不能在生成第一份报告之前，就让用户知道整批图还得补哪些字体？如果单独调用确实有用，再考虑提供 `inspect_fonts()`，返回可序列化为 JSON 的 Python 结果。显式映射的参数可以叫 `font_map`。这两个名字和返回字段都还没定。通用 DWG 字段查询留给解析库。
+用 [`font_map`](api.md) 指定本地字体映射。能不能在生成第一份报告之前，就让用户知道整批图还得补哪些字体？如果单独调用确实有用，再考虑提供 `inspect_fonts()`。通用 DWG 字段查询留给解析库。
 
 ## Implementation choices · 可调整的实现选择（P8）
 

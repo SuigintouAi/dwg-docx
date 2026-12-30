@@ -1,6 +1,6 @@
 # Changelog · 变更记录
 
-[Unreleased · 未发布](#unreleased) · [0.1.0](#release-010) · [Development notes · 开发记录](#development) · [Early experiments · 早期试验](#experiments)
+[Unreleased · 未发布](#unreleased) · [0.2.0](#release-020) · [0.1.0](#release-010) · [Development notes · 开发记录](#development) · [Early experiments · 早期试验](#experiments)
 
 I started with a question. Could I put a DWG into a report, let someone edit it and get their changes back out of that same file? Three checks shaped the library. Close the report and reopen it. Extract the drawing and find the edit. Finally, try creating the report on a machine with neither Word nor AutoCAD installed.
 
@@ -16,11 +16,39 @@ Release entries cover changes that affect users. The dated notes below explain h
 
 ## Unreleased · 未发布
 
-These are changes on the main branch since the first GitHub release. The five Python operations, runtime dependencies and supported platforms remain unchanged.
+<a name="release-020"></a>
 
-以下是 GitHub 首发后主分支上的改动。五个 Python 操作、运行依赖和支持平台保持不变。
+## 0.2.0 · Windows and Linux · Windows 与 Linux
+
+A report can now start on a headless Linux server and travel to a Windows desktop for editing. The five Python operations keep their existing call patterns. Use CPython 3.12 and install the [wheel for your platform](docs/writer.md). Source builds need Rust. See [compatibility](docs/compatibility.md) for the desktop and offline test scopes.
+
+现在可以用无桌面的 Linux 服务器生成报告，再交给 Windows 电脑上的同事编辑。五个 Python 操作沿用原来的调用方式。请使用 CPython 3.12 和[对应系统的 wheel](docs/writer.md)。从源码构建需要 Rust。离线测试与桌面实测范围见[兼容说明](docs/compatibility.md)。
+
+**Template check** · In Word, a complete picture in a short fixed row could overlap the next row. Allow room for paragraph layout, fit the specific drawing and recheck the page break. [Reproduction and example](docs/sizing.md#layout)
+
+**模板核对** · Word 中的图片看着完整，固定行高不足时却会压到下一行。请预留段落排版空间，适配指定图纸后重新检查分页。[实测条件和示例](docs/sizing.md#layout)
 
 ### Added · 新增
+
+- A valid dimension outline can disappear in a full-model PNG. The renderer now checks the final scale and compare pixels with subpixel labels hidden as a group. The original view stays intact. See [pre-write warnings and optional enlarged outlines](docs/rendering.md#tiny-dimensions).
+
+  标注有字形，缩进整张预览后却可能完全看不见。渲染器按实际方向检查字形大小，对不足一像素的标注分组隐藏复绘，检查整图是否发生像素变化。保留全图和原始 DWG。可通过 `PreviewWarning` 在写入前中止，或用[示例](examples/review_dimensions.py)单独放大核对。
+
+- A [small Chinese fallback](docs/rendering.md) now ships with the package. The renderer opens it only when local candidates cannot cover a character. The code remains MIT licensed. The renamed font retains its [OFL terms](FONT-LICENSE.txt).
+
+  精简服务器即使能正常安装，也可能在遇到第一个汉字时停止。本版新增按需加载的中文兜底字体，覆盖 GB2312 的 6,763 个汉字及部分额外字符。代码继续采用 MIT，字体单独保留 OFL 许可。
+
+- Wheels now bundle one Rust writer for both Windows x64 and Linux x86-64. See [installation and migration](docs/writer.md). Reading, extraction and resizing do not load the extension.
+
+  Windows x64、Linux x86-64 的 wheel 均内置同一个 Rust 写入器。详见[安装与迁移](docs/writer.md)。枚举、提取和适配无需加载扩展。
+
+- Both writing operations accept [local font mappings](docs/api.md) through `font_map`. The renderer can match other filenames in `font_dir`, check each glyph and report substitutions. See [font coverage](docs/rendering.md) for the tested languages and limits.
+
+  两个写入操作新增 [`font_map` 本地字体映射](docs/api.md)。`font_dir` 可以匹配其他同名文件，渲染时检查字形并报告替代情况。已验证的文字及限制见[字体范围](docs/rendering.md)。
+
+- Added [tests for existing documents](tests/integration/test_portable.py) that run without a native OLE writer. They cover a body paragraph, a table cell, PNG and WMF previews, recovery after preview damage and concurrent output.
+
+  增加[已有文档的独立测试](tests/integration/test_portable.py)。不用 Windows 写入器即可验证正文与表格中的对象、PNG 和 WMF 预览、预览损坏后的回提和并发输出。
 
 - Added a [bilingual API guide](docs/api.md), a [file index](docs/files.md) and a quick guide to the repository root.
 
@@ -31,12 +59,64 @@ These are changes on the main branch since the first GitHub release. The five Py
 
 ### Changed · 变更
 
+- Packages now declare both Windows and Linux in their metadata. The [deployment guide](docs/writer.md) covers clean installs, server fonts and preview checks. The distribution check rejects missing platform declarations and changes to the reviewed font notice.
+
+  本版补齐 Linux 平台分类。[部署指南](docs/writer.md)补充独立安装、服务器字体和预览核查方法。平台声明缺失、随包字体版权或许可正文发生变更时，构建前检查会要求复核。
+
+- Previously, a label such as `直径⌀32` could fail when the Chinese characters and diameter sign came from different fonts. Dimensions now use a verified family list for the same text path. An unavailable glyph still stops generation.
+
+  过去尺寸标注要求单个字体覆盖整串字符。即使“直径”和“⌀”都能显示，放在一起也可能失败。现在按字符检查覆盖范围，组合字体后统一定位、旋转并适配标注线留白。显式映射损坏或确实缺字时仍会报错。
+
+- Prebuilt wheels are platform-specific. Source builds require Rust, Cargo and a native linker. The five Python calls stay unchanged.
+
+  预编译 wheel 按平台提供。源码构建需 Rust、Cargo 和本机链接工具。五个 Python 操作的调用方式不变。
+
 - The home page now opens with an English installation and recovery example. The [Chinese guide](README.zh-CN.md) and the author's note remain available.
 
   首页改用英文快速入门，补充 PyPI 安装和原图回提示例，保留[完整中文指南](README.zh-CN.md)和作者寄语。
-- The [roadmap](ROADMAP.md) and [design decisions](docs/decisions.md) now cover stability, Linux research and font checks in both languages. Linux, a font inspection API and a CLI are still proposals.
+- The [roadmap](ROADMAP.md) and [design decisions](docs/decisions.md) now cover stability, Linux research and font checks in both languages. A font inspection API and a CLI remain proposals.
 
-  [路线图](ROADMAP.md)和[设计决策](docs/decisions.md)改为中英双语，补充稳定性、Linux 和字体预检的研究方向。Linux 支持、独立字体检查接口和 CLI 仍在讨论中。
+  [路线图](ROADMAP.md)和[设计决策](docs/decisions.md)改为中英双语，补充稳定性、Linux 和字体预检的研究方向。独立字体检查接口和 CLI 仍在讨论中。
+
+### Removed · 移除
+
+- Wheels no longer require pywin32. Remove `[writer]` and the separate `dwg-docx-writer` pin. Clear `DWG_DOCX_WRITER=windows` before writing. The internal `dwg_docx.storage` module now lives in a separate Windows acceptance script. Published 0.1.0 is unchanged.
+
+  本版移除 pywin32 运行依赖。请删去开发配置中的 `[writer]` 和单独的 `dwg-docx-writer` 依赖，清除 `DWG_DOCX_WRITER=windows`。原内部模块 `dwg_docx.storage` 移入独立 Windows 验收脚本。已发布的 0.1.0 不变。
+
+### Fixed · 修复
+
+- Single-line text now uses its width factor both inside and outside blocks. A label near the edge can change the preview bounds and the initial display height.
+
+  单行文字在块内外都使用图纸指定的宽度系数。若文字位于图幅边缘，预览范围和初始显示高度可能随之变化。
+
+- Supported multi-point cubic fit splines now follow the stored start and end directions independently. See [preview limits](docs/rendering.md#preview-accuracy) for supported cases.
+
+  对支持的多点三次拟合样条，分别按原图指定的起点和终点方向绘制。详见[适用范围](docs/rendering.md#preview-accuracy)。
+
+- An invisible block reference no longer prevents a visible drawing from rendering. The preview also omits attributes belonging to the hidden instance. Empty drawings and missing visible block definitions are still rejected.
+
+  隐藏的块引用不再导致含可见内容的整张图纸被拒绝。归属于该隐藏实例的属性文字也会一同隐藏。空画面和缺失定义的可见块仍会被拒绝。
+
+- Inserting a drawing could make a broken header image point to the new preview. Insertion now reserves internal targets across the package, including missing images and OLE parts.
+
+  页眉里缺失的图片可能意外变成新插入的图纸预览。现在为新预览和 OLE 文件取名时，会避开整个文档包内已被引用的路径，即使原文件已缺失。
+
+- Fitting now checks for a single positive point value per axis before deciding that a drawing needs no changes. Ambiguous sizes still allow DWG recovery. Repeating a fit with the same limits no longer shrinks a rounded box by another 0.01 pt. Object errors include the input and drawing index when known.
+
+  适配前先核对每个目标的宽、高是否各有一个明确的正磅值，尺寸有歧义时仍可提取原图。同一上限重复适配时，已取整的显示框不会再缩小 0.01 磅。能定位的对象错误会带上文件和图纸序号。
+
+- A failed temporary-name cleanup after a successful hard link now issues a `RuntimeWarning`. The completed file is kept. If writing failed first, the original error retains its type and carries a cleanup note. See [output recovery](docs/api.md#extract_dwgs).
+
+  硬链接已写成、临时名清理失败时，保留成功文件并发出 `RuntimeWarning`。写入本身失败时，保留原异常类型并补充清理信息。见[输出恢复](docs/api.md#extract_dwgs)。
+
+- A dimension marked `L=40` could appear as `36.656` in the preview. The fallback renderer now preserves verified labels and simple numeric overrides. If it cannot confirm a reading, creation and insertion stop before writing the document. [Scope and examples](docs/rendering.md#dimension-readings)
+
+  标注写着 `L=40`，预览里却可能变成 `36.656`。备用绘制路径现在保留已核实的文字和简单数值标注。无法确认读数时，新建和插入会在写出文档前停止。[适用范围和示例](docs/rendering.md#dimension-readings)
+
+- The preview worker used to look up the Windows `SystemRoot` before checking a supplied font directory. With that variable missing, even a drawing without text failed during initialization. Font discovery now uses local platform directories. Dimension labels can use multiple verified fonts. If no candidate covers a required glyph, rendering stops. [Font tests](tests/unit/test_fonts.py) cover missing glyphs, competing names and isolated jobs.
+
+  预览进程过去先读取 Windows 的 `SystemRoot`，再检查用户字体目录。缺少这个变量时，连没有文字的图也会初始化失败。现在按平台查找本地字体，尺寸标注可混用经过字形核验的字体。必要字形无法覆盖时停止绘制。[字体测试](tests/unit/test_fonts.py)覆盖缺字、重名与并发隔离。
 
 <a name="release-010"></a>
 
@@ -73,7 +153,43 @@ The first release for Windows x64 and CPython 3.12 can create a DOCX, insert a D
 
 <a name="development"></a>
 
-## Development notes · 首发前的开发记录
+## Development notes · 开发记录
+
+### 2026-12-31 · P14.0.5 · Checking text, curves and visibility · 文字、曲线和可见性
+
+A label changed width when moved into an unscaled block. A transform check had accidentally gated the width factor. A second problem appeared before painting, when expanding an invisible block produced an empty result. [Synthetic DWG tests](tests/integration/test_preview.py) compare the embedded PNGs with and without a block, and with and without a hidden instance.
+
+同一行字放进不缩放的块里，宽度却变了。原来文字宽度的处理取决于是否有变换矩阵。另一个问题发生得更早，隐藏块在展开时没有输出，被当成了空块。现在先按可见性选择对象，再统计和绘制。[自制 DWG 测试](tests/integration/test_preview.py)比较块内外文字的预览，也检查增加隐藏块后原画面是否保持一致。
+
+Counting splines missed changes in their shape. The renderer previously read raw tangents for two-point fits only. It now checks matching fit data and applies each supported direction in local coordinates. [Curve tests](tests/unit/test_dimensions.py) compare two Bézier spans, endpoint derivatives and an unconstrained end. Local Windows checks covered 818 specified directions. Exact agreement with a desktop renderer remains unverified.
+
+样条条数正确，端点走向也可能不对。此前只有两点拟合会读取附加切向。现在核对原始拟合点，再在局部坐标中分别施加可用的端点方向。[曲线测试](tests/unit/test_dimensions.py)对照两段贝塞尔曲线、端点导数和未指定方向的自然边界。本机 Windows 检查了 818 个指定方向，未与桌面客户端逐像素比对。
+
+### 2026-12-30 · P14.0.4 · Protecting surrounding content and output · 文档与输出保护
+
+A header could change meaning even when its XML stayed byte-for-byte identical. Relationship IDs are local to each part, but every part shares the same file names. A [test with missing targets](tests/integration/test_boundaries.py) checks which names remain unused after insertion. The [fit and output tests](tests/integration/test_portable.py) also check the document after a second fit and the files on disk when cleanup fails.
+
+这次发现，只对比页眉 XML 还不够。关系编号归各个部件自己管理，图片和附件的路径却是共用的。页眉一个字节都没变，原本失效的关系也可能指向新图。现在[插入测试](tests/integration/test_boundaries.py)还会检查哪些路径应该继续空着。
+
+另一个线索来自重复适配。3000 × 1763 的预览第一次缩到 200 × 117.53 磅，第二次却成了 199.99 × 117.53 磅。取整后的短边成了新的约束。现在先核对实际上限，再检查现有尺寸能否由同一比例取整得到。[适配和输出测试](tests/integration/test_portable.py)还会在写入与清理先后失败时，核对磁盘实物、异常类型和完成清单。
+
+### 2026-12-30 · P14.0.3 · Checking the displayed reading · 核对实际绘制的读数
+
+An explicit label survived decoding, but a fallback drawing routine treated the equals sign as a constraint and substituted the measured length. The diagnostic record still showed the original label. The adapter now withholds the measurement from that routine and checks the resolved text. The [regression test](tests/integration/test_mixed_dimensions.py) checks the text sent to the artist and compares the PNG with a literal reference and a measurement-only control.
+
+解码后文字和诊断记录都正确，备用绘制函数却把等号当成了约束标记，改用了测量长度。适配层现在只给这条路径传入选定的读数，绘制前再检查一次。[回归测试](tests/integration/test_mixed_dimensions.py)核对实际交给文字绘制函数的内容，并把输出与直接绘制原文、只绘制测量值的两张图分别对照。
+
+### 2026-12-30 · P13.5 · Shipping one writer · 单包写入
+
+The previous prototype required two matching wheels and a Windows dependency even when it used Rust. The library now loads a private extension from its own wheel. A missing or incompatible extension still stops new documents and insertions before rendering. The Windows reference stays available for comparing the three streams and class identifier.
+
+上一阶段安装 Rust 写入器需要配对两个包，Windows 还要安装原生存储依赖。现在写入时直接加载同一 wheel 里的扩展，缺失或不兼容时仍会在渲染前停止新建和插入。保留 Windows 原生工具，独立对照三条数据流和根类标识。
+
+### 2026-12-30 · P13.4.3 · Editing across systems · 跨系统编辑复验
+
+A synthetic drawing could be previewed and recovered byte for byte, yet AutoCAD rejected it during activation. I repeated the test with two previously editable drawings. I embedded each with the Windows native writer and with the same Rust writer on Windows and Linux. On one Windows workstation, Word and AutoCAD saved a new circle in all six copies. I reopened each report and checked the circle in the extracted DWG. The five Python calls stay the same. Existing Windows installations can keep working without the optional wheel.
+
+一张自制图可以生成预览，取回的文件也一字不差，激活时 AutoCAD 却提示图形文件无效。于是我选了两张以前确实改过的图，分别用 Windows 原生存储和 Windows、Linux 上的 Rust 写入器生成文档。在同一台 Windows 电脑上，六份副本都能画上红圆、保存并重开。把 DWG 从报告里取出来，也能找到那个圆。五个函数的调用方式保持不变，原来没有安装配套包的 Windows 环境仍可继续使用。
 
 [Large drawings and dimensions · 大图与尺寸标注](#dimensions) · [Missing details · 预览缺失](#preview) · [Safe recovery · 提取恢复](#recovery) · [Edits that vanished · 回写丢失](#writeback)
 

@@ -11,20 +11,20 @@ import olefile
 from lxml import etree as E
 
 from dwg_docx._template import CID, W, blank
+from dwg_docx._writer import select_writer
 from dwg_docx.errors import DocumentError, LocationError, StorageError
 from dwg_docx.extract import pt, read_contents
 from dwg_docx.insert import _paragraph
 from dwg_docx.models import Paragraph, TableCell
 from dwg_docx.package import Package, fresh, publish, xml
-from dwg_docx.sizing import bounds, fit, native
-from dwg_docx.storage import build_ole_bin
+from dwg_docx.sizing import _fit_existing, bounds, fit, native
 
 
 class StorageTests(unittest.TestCase):
     def test_marker_streams(self):
         raw = b"AC1032" + bytes(range(256)) * 2
         with patch("tempfile.NamedTemporaryFile", side_effect=AssertionError):
-            blob = build_ole_bin(raw, CID)
+            blob = select_writer()(raw)
         with olefile.OleFileIO(io.BytesIO(blob)) as cf:
             self.assertEqual(cf.openstream("Contents").read(), raw)
             self.assertEqual(cf.openstream("\x01Ole").read(), bytes([1, 0, 0, 2, 8]) + bytes(15))
@@ -35,12 +35,11 @@ class StorageTests(unittest.TestCase):
         for n in (256, 4095, 4096, 4097, 65536):
             with self.subTest(length=n):
                 raw = b"AC1027" + bytes(5) + b"Z" * (n - 11)
-                self.assertEqual(read_contents(build_ole_bin(raw, CID)), raw)
+                self.assertEqual(read_contents(select_writer()(raw)), raw)
 
-    def test_bad_class(self):
-        for text in ("broken", "0" * 32):
-            with self.assertRaises(StorageError):
-                build_ole_bin(b"test", text)
+    def test_empty_storage_input_is_refused(self):
+        with self.assertRaises(StorageError):
+            select_writer()(b"")
 
     def test_reject_non_storage(self):
         with self.assertRaises(StorageError):
@@ -48,10 +47,21 @@ class StorageTests(unittest.TestCase):
 
     def test_reject_non_drawing(self):
         with self.assertRaises(StorageError):
-            read_contents(build_ole_bin(b"!" * 1024, CID))
+            read_contents(select_writer()(b"!" * 1024))
 
 
 class LayoutTests(unittest.TestCase):
+    def test_repeat_fit_for_landscape_portrait_and_fractional_bounds(self):
+        for w, h in ((3000, 1763), (1763, 3000), (11, 31), (99, 5), (200, 100), (1, 1)):
+            for limits in ((200, 200), (99.999, 200.006), (420, 580), (75.03, 67.777)):
+                with self.subTest(w=w, h=h, limits=limits):
+                    current = (280.64, 230.43)
+                    first = _fit_existing(w, h, current, limits)
+                    for value, old, bound in zip(first, current, limits, strict=True):
+                        self.assertLessEqual(value, min(old, bound))
+                    self.assertEqual(_fit_existing(w, h, first, limits), first)
+        self.assertEqual(_fit_existing(1, 1, (201, 200), (420, 580)), (200, 200))
+
     def test_fractional_bounds_do_not_round_up_past_limits(self):
         self.assertEqual(fit(1, 1, (100.006, 120)), (100.0, 100.0))
         self.assertEqual(fit(1, 1, (120, 100.006)), (100.0, 100.0))

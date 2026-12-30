@@ -13,6 +13,8 @@ def main():
         print("Tip: use a project-local virtual environment.")
     if any(n in sys.modules for n in ("matplotlib", "pythoncom", "win32com.client", "ezdwg")):
         raise RuntimeError("Unexpected heavy or desktop import on startup")
+    if "dwg_docx._native" in sys.modules:
+        raise RuntimeError("Writer loaded before writing")
     with tempfile.TemporaryDirectory(prefix="docx-") as temp:
         folder = Path(temp)
         import ezdwg
@@ -29,6 +31,8 @@ def main():
             raise RuntimeError("Round trip failed")
         if "dwg_docx.render._engine" in sys.modules or "win32com.client" in sys.modules:
             raise RuntimeError("Renderer or desktop client imported in caller")
+        if "dwg_docx._native" not in sys.modules or "pythoncom" in sys.modules:
+            raise RuntimeError("Expected only the bundled Rust writer")
         print("dwg-docx", version("dwg-docx"), "round trip OK", result.width_pt, result.height_pt)
 
 

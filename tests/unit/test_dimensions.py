@@ -1,15 +1,61 @@
 """Stored dimension labels and coordinate-level checks without a desktop client."""
 
 import unittest
+from copy import deepcopy
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import numpy as np
 
+from dwg_docx import PreviewError
+from dwg_docx.render import _adapter
 from dwg_docx.render.curves import Unsupported, attribute_index, dash_style, spline
-from dwg_docx.render.dimensions import centered_gap, parse_label, stored_label
+from dwg_docx.render.dimensions import centered_gap, parse_label, stored_label, usable_raw_label
 
 
 class DimensionTests(unittest.TestCase):
+    def test_unverified_constraints_are_not_literal_readings(self):
+        for text in ("L=40", "R = 0.50 mm", "⌀=10", "D=12,5", "custom"):
+            self.assertTrue(usable_raw_label(text, []), text)
+        for text in ("KEYwidth=40", "L=2*20", "L=A", "L=<>", "L=4=0", "=40", "L=12..5"):
+            self.assertFalse(usable_raw_label(text, []), text)
+        self.assertFalse(usable_raw_label("L=40", [object()]))
+
+    def test_fallback_sends_exact_reading_to_text_artist(self):
+        for kind in ("LINEAR", "ALIGNED", "RADIUS", "DIAMETER"):
+            for measurement in (0, 36.65599896, None):
+                row = dict(
+                    dimtype=kind,
+                    defpoint=(0, 10, 0),
+                    defpoint2=(0, 0, 0),
+                    defpoint3=(36, 0, 0),
+                    text_midpoint=(18, 12, 0),
+                    text="L=40.00 mm",
+                    common={"actual_measurement": 25.1},
+                )
+                if measurement is not None:
+                    row["actual_measurement"] = measurement
+                original = deepcopy(row)
+                with (
+                    self.subTest(kind=kind, value=measurement),
+                    patch.object(_adapter.er, "_draw_text") as draw,
+                ):
+                    _adapter.draw_dimension(Mock(), row, 0.25)
+                    draw.assert_called_once()
+                    self.assertEqual(draw.call_args.args[2], "L=40.00 mm")
+                    self.assertEqual(row, original)
+
+    def test_changed_resolution_stops_before_drawing(self):
+        with (
+            patch.object(_adapter.er, "_resolve_dimension_text", return_value="40"),
+            patch.object(_adapter.er, "_draw_dimension") as paint,
+            self.assertRaises(PreviewError) as ctx,
+        ):
+            _adapter.draw_dimension(Mock(), {"text": "L=40"}, 0.25)
+        paint.assert_not_called()
+        self.assertEqual(ctx.exception.code, "preview-rejected")
+        self.assertIn("unresolved-dimension", ctx.exception.details)
+
     def test_gap_is_measured_in_rotated_text_coordinates(self):
         row = dict(attachment_point=5, text_midpoint=(10, 20), text_rotation=90, char_height=2)
         edges = [((10, 1), (10, 16)), ((10, 30), (10, 25)), ((0, 20), (8, 20))]
@@ -48,6 +94,14 @@ class DimensionTests(unittest.TestCase):
         self.assertIsNone(parse_label("7", "8", 1))
         self.assertIsNone(parse_label("30", "R<>", 1))
         self.assertEqual(parse_label("R30", "R<>", 1).text, "R30")
+
+    def test_mixed_prefix_with_stacked_tolerance_and_suffix(self):
+        raw = r"直径⌀32{\H0.7x;\S+0.2^-0.1;}毫米"
+        result = parse_label(raw, "直径⌀<>毫米", 2.5)
+        self.assertEqual((result.prefix, result.suffix), ("直径⌀32", "毫米"))
+        self.assertEqual((result.upper, result.lower), ("+0.2", "-0.1"))
+        for bad in ("直径<>英寸", "直径⌀<>1毫米", "直径⌀32+<>毫米"):
+            self.assertIsNone(parse_label(raw, bad, 2.5))
 
     def test_not_a_renderable_label(self):
         for value in (
@@ -131,6 +185,62 @@ class AttributeTests(unittest.TestCase):
 
 
 class CurveTests(unittest.TestCase):
+    def setUp(self):
+        self.fit = dict(
+            scenario=2,
+            degree=3,
+            rational=False,
+            closed=False,
+            periodic=False,
+            fit_points=[(0, 0, 0), (1, 1, 0), (2, 0, 0)],
+        )
+        self.record = dict(
+            self.fit,
+            spline_flags1=9,
+            knot_parameter=0,
+            start_tangent=(0, 1, 0),
+            end_tangent=(0, -1, 0),
+        )
+
+    def test_clamped_fit_matches_two_independent_bezier_spans(self):
+        pts = spline(self.fit, self.record)
+        # Two equal chords and symmetric tangents give horizontal velocity at the join.
+        t = np.linspace(0, 1, 33)[:, None]
+        first = (
+            3 * t * (1 - t) ** 2 * [0, np.sqrt(2) / 3]
+            + 3 * t**2 * (1 - t) * [0.5, 1]
+            + t**3 * [1, 1]
+        )
+        np.testing.assert_allclose(pts[:33], first, atol=1e-12)
+        np.testing.assert_allclose(pts[32:], [2, 0] + first[::-1] * [-1, 1], atol=1e-12)
+
+    def test_one_sided_tangent_and_natural_boundary(self):
+        zero = (0, 0, 0)
+        for reverse in (False, True):
+            rec = dict(self.record, **{"start_tangent" if reverse else "end_tangent": zero})
+            p = spline(self.fit, rec)
+            if reverse:
+                p = p[::-1]
+            # Exact finite differences at the endpoints of a cubic span.
+            velocity = -11 * p[0] + 18 * p[1] - 9 * p[2] + 2 * p[3]
+            np.testing.assert_allclose(velocity, [0, 6 * np.sqrt(2) / 32], atol=1e-12)
+            natural = 2 * p[-1] - 5 * p[-2] + 4 * p[-3] - p[-4]
+            np.testing.assert_allclose(natural, [0, 0], atol=1e-12)
+        rec = dict(self.record, start_tangent=zero, end_tangent=zero)
+        np.testing.assert_array_equal(spline(self.fit, rec), spline(self.fit))
+
+    def test_unmatched_or_invalid_tangent_data_cannot_distort_fit(self):
+        for fields in (
+            dict(fit_points=[]),
+            dict(start_tangent=(0, 0, 1)),
+            dict(end_tangent=(np.nan, 1, 0)),
+            dict(start_tangent=(1,)),
+            dict(knot_parameter=15),
+            dict(spline_flags1=13),
+        ):
+            with self.subTest(fields=fields), self.assertRaises(Unsupported):
+                spline(self.fit, self.record | fields)
+
     def test_two_point_fit_matches_independent_bezier(self):
         fit = dict(
             scenario=2,

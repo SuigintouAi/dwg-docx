@@ -22,6 +22,7 @@ from ..errors import PreviewError
 from ._model import Model, read_model
 from ._plot import DPI, Linework
 from ._validation import validate
+from ._visibility import inspect_labels, review_sheet
 
 rcParams.update(
     {
@@ -45,7 +46,7 @@ def _metadata(detailed: bool) -> dict:
         expanded=collections.Counter(),
         insert_count=0,
         spline_count=0,
-        label_heights=[],
+        label_paths=[],
         blue=0,
         latin_labels=0,
         hidden_attributes=0,
@@ -73,7 +74,8 @@ def _annotation(ax, entity, model: Model, meta: dict) -> None:
     data, kind = entity.dxf, entity.dxftype
     try:
         if kind == "DIMENSION":
-            draw_dim(ax, data, model.labels, meta, model.parts, model.definitions)
+            record = dict(data, _handle=getattr(entity, "handle", None))
+            draw_dim(ax, record, model.labels, meta, model.parts, model.definitions)
         elif kind == "MULTILEADER":
             multileader(ax, data, meta, model.textstyles, model.arrow_names)
         else:
@@ -93,8 +95,6 @@ def _fit_canvas(fig, ax, meta) -> float:
         raise PreviewError("No usable model extents", code="invalid-extents")
     meta["bounds"] = [x, y, w, h]
     unit = 3000 / (max(w, h) * 1.024)
-    if any(height * unit < 6 for height in meta["label_heights"]):
-        meta["alerts"].add("review-small-dimension")
     W, H = [max(128, min(3000, round(s * unit + 3000 * (1 - 1 / 1.024)))) for s in [w, h]]
     # Only add whitespace, never stretch or remove model extents.
     W = max(W, H)
@@ -122,7 +122,7 @@ def _paint(ax, model: Model, meta: dict) -> Linework:
     return lines
 
 
-def render(src: str | Path, target: str | Path, *, detailed: bool = True) -> dict:
+def render(src: str | Path, target: str | Path, *, detailed: bool = True, review=None) -> dict:
     """Internal entry point. The worker disables geometry traces for normal calls."""
     db.begin()
     start = time.perf_counter()
@@ -138,11 +138,15 @@ def render(src: str | Path, target: str | Path, *, detailed: bool = True) -> dic
         unit = _fit_canvas(fig, ax, meta)
         lines.apply_styles(unit)
         canvas.print_png(target)
+        labels = [] if review is not None else None
+        inspect_labels(meta, ax.transData.get_affine(), canvas, labels)
         if detailed:
             meta["map"] = ax.transData.get_affine().get_matrix().tolist()
         meta["warnings"] = sorted(set(str(w.message)[:160] for w in warns))
         fig.clear()
     meta["dt"] = round((time.perf_counter() - start) * 1000, 1)
     validate(target, model.doc, meta, db)
+    if labels and not meta["reject"]:
+        review_sheet(labels, review)
     meta["output"] = hashlib.sha256(Path(target).read_bytes()).hexdigest()
     return meta

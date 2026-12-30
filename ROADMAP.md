@@ -14,7 +14,7 @@ I still come back to three questions. **Is it easy to put the drawing in? Can th
 
 ## Current status · 现在能做什么
 
-**0.1.0 · Windows x64 · CPython 3.12** · [Installation · 安装](README.md#install) · [Tested scope · 验证范围](docs/compatibility.md)
+**0.2.0 · Windows x64 · Linux x86-64 · CPython 3.12** · [Installation · 安装](README.md#install) · [Tested scope · 验证范围](docs/compatibility.md)
 
 All five operations run without Word or AutoCAD. For the preview, start with model space in an AC1027 or AC1032 DWG. The library works with embedded drawings in the body and tables of a conventional Transitional DOCX. Editing an object by double-clicking it still needs desktop software that can open it.
 
@@ -28,9 +28,9 @@ All five operations run without Word or AutoCAD. For the preview, start with mod
 | [`extract_dwgs`](docs/api.md#extract_dwgs) | Save the embedded DWGs to new files | 将内嵌 DWG 提取为新文件 |
 | [`fit_drawings`](docs/api.md#fit_drawings) | Shrink oversized display boxes after editing | 编辑后缩小过大的图纸显示框 |
 
-> **The next steps are open for discussion.** Linux support, a separate font check and a command-line tool have no scheduled release.
+> **What comes next?** Keep the [Windows and Linux wheels](docs/writer.md) working across clean installs. A separate font check and a command-line tool have no scheduled date.
 >
-> **以下计划仍在讨论。** Linux 支持、独立字体预检和命令行工具都还没有确定发布版本或日期。
+> **接下来。** 继续验证 [Windows 和 Linux 版](docs/writer.md)在不同环境中的安装与稳定性。独立字体预检和命令行工具还没有确定日期。
 
 ## Stability · 稳定性
 
@@ -44,14 +44,14 @@ All five operations run without Word or AutoCAD. For the preview, start with mod
 
 ## Compatibility · 兼容性
 
-**Could a Linux server generate the report overnight?** I'd like to be able to run the same workflow without a desktop. Here's how I'd test it.
+**Can a Linux server generate the report overnight?** Yes. Now I want to keep that workflow reliable as the server image and fonts change. I check three things.
 
-**能不能让 Linux 服务器在夜里把报告生成好？** 我希望这套流程放到没有桌面环境的服务器上也能跑。准备分三步验证。
+**能不能让 Linux 服务器在夜里把报告生成好？** 现在可以了。我还想确保换了服务器镜像和字体，第二天早上依然能拿到可用的报告。每次准备新版本时，分三方面验证。
 
 | Step · 步骤 | What to verify | 怎么验证 |
 | --- | --- | --- |
 | 1. Installation · 安装 | Identify Windows dependencies at install time and at runtime. Test listing, extraction, resizing, creation and insertion separately. | 梳理安装和运行时对 Windows 的依赖。枚举、提取、尺寸适配、新建和插入逐项验证，分别说明支持范围。 |
-| 2. [OLE storage · OLE 存储](docs/ole-format.md) | Try portable open-source writers first. Consider a small writer only if necessary. Check the structure and DWG with an independent reader, then open, edit, save, reopen and extract on Windows. | 优先试用跨平台开源组件，必要时再评估自行实现最小写入功能。用独立工具核对结构和 DWG，再到 Windows 上验证打开、编辑、保存、重开和回提。 |
+| 2. [OLE storage · OLE 存储](docs/ole-format.md) | Check the shared Rust writer with an independent reader, then open, edit, save, reopen and extract on Windows. | 用独立工具核对共用写入器生成的存储和原图，再到 Windows 上验证打开、编辑、保存、重开和回提。 |
 | 3. [Fonts · 字体](docs/decisions.md#font-check) | Test a minimal server installation, a user font folder and concurrent jobs with different font settings. Check the symbols that affect a reading first. | 测试系统字体很少、用户指定字体目录、多个任务同时使用不同字体配置的场景。先核对影响读数的符号。 |
 
 ## Future possibilities · 以后还想试试
@@ -166,3 +166,9 @@ Remaining checks include small or compressed labels, arrows, complex line types 
 **P12.0** published the source, wheel and source distribution on GitHub as `v0.1.0`. **P12.1** added the [English walkthrough](README.en.md), [Chinese guide](README.zh-CN.md), [API reference](docs/api.md) and [file guide](docs/files.md). Both [PyPI 0.1.0](https://pypi.org/project/dwg-docx/0.1.0/) packages were installed from PyPI on Windows x64. The PyPI builds corrected one classifier. The original GitHub files remain available with [different checksums](CHANGELOG.md).
 
 **P12.0** 在 GitHub 发布 `v0.1.0` 源码、wheel 和源码发行包。**P12.1** 补充[英文快速入门](README.en.md)、[中文指南](README.zh-CN.md)、[接口速查](docs/api.md)和[文件索引](docs/files.md)。[PyPI 0.1.0](https://pypi.org/project/dwg-docx/0.1.0/) 的两种包均在 Windows x64 上从官方索引安装验证。PyPI 包修正了一项分类，GitHub 首发附件原样保留，二者的[校验值不同](CHANGELOG.md)。
+
+### P13–P14 · One writer on two platforms · 两个平台共用一个写入器
+
+P13 moved new documents and insertions to the same Rust writer, added local font mapping and bundled a small fallback. P14 checked dimension readings, non-target objects and output safety. During desktop tests, a complete drawing could still overlap the text below it. I now check the next row and page as well as the extracted drawing. [Template example](docs/sizing.md#layout)
+
+P13 让两端的新建和插入共用 Rust 写入器，补充本地字体映射和精简兜底字体。P14 复核了标注读数、其他对象和输出保护。实机试验时，我发现图纸看着挺完整，下一行的文字却被压住了。现在除了回提原图，还要看看下一行和下一页。[模板中的例子](docs/sizing.md#layout)

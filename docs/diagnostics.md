@@ -4,12 +4,15 @@
 
 ## 无效输入与文档
 
+在 0.2.0 中，若 `fit_drawings` 报 `invalid-document`，先按 `source`、`index` 检查对应对象的显示框和预览。序号按正文 XML 存储顺序计算，含尚未处理的修订。对象容器或形状引用错误也会尽可能标明序号。无法确定对象时不推测序号。若仅有尺寸歧义，可先单独提取原图。
+
 | 错误码 | 含义与建议 |
 |---|---|
 | `invalid-dwg` | DWG 头、最小长度、流长度或载荷检查未通过。核对原图和来源，避免把其他格式改名后嵌入 |
 | `unsupported-version` | 新建及插入接受 AC1027 和 AC1032。使用受支持版本的 DWG |
 | `dwg-decode`、`empty-model` | 模型空间无法解码，或没有图元。核对原图是否完整、图形是否位于模型空间 |
 | `invalid-document`、`invalid-storage` | 文档结构有歧义、包损坏或无法读取 OLE 存储。保留原件，核对错误中的对象信息 |
+| `writer-unavailable`（未发布） | 确认当前解释器安装了匹配平台的完整 wheel，清除旧的 `DWG_DOCX_WRITER=windows` 设置。枚举、提取和尺寸适配无需加载内置扩展 |
 | `external-target`、`invalid-relationship` | 需要内部部件的关系指向外部、缺失或类型不符。不跟随外部引用。仅预览关系失败时可单独提取 |
 | `invalid-location` | 核对目标空段落、物理单元格或图纸序号 |
 
@@ -29,11 +32,17 @@
 
 ## 字体和渲染
 
+遇到 `review-subpixel-dimension` 或 `review-no-ink-dimension` 时，先检查全图中远端对象和块比例，见[极小标注核查与交付保护](rendering.md#tiny-dimensions)。单独生成核对图时，`dimension-review-limit` 表示超过 64 条，`dimension-review-empty` 表示某条放大后仍未形成有效图形。两者都不会输出部分核对图。这些限制不改变正常 DOCX 的图幅。
+
 | 错误码 | 含义与建议 |
 |---|---|
-| `missing-glyph` | 找不到字符字形。根据 `details` 中的码位和图元信息查找缺字，核对候选字体与 `font_dir` |
-| `dimension-font` | 没有单一可验证的字体能够绘制整段标注。附带最多 32 个待覆盖码位，其中包含字高参照字符 H |
+| `missing-glyph` | 找不到字符字形。根据 `details` 中的码位和图元信息查找缺字，核对候选字体、`font_dir` 和`font_map` |
+| `font-ambiguous` | 遇到重名文件。移出重复项，或用 `font_map` 指定所需文件 |
+| `font-map-unreadable` | 无法读取明确映射的字体。检查文件内容及访问权限。路径不存在时保留 Python 原生路径异常 |
+| `dimension-font` | 标注仍有缺字，或选定的文件无法准确绑定。缺字时列出最多 32 个未覆盖码位，包含检查字高时可能缺少的 H。请提供对应字体 |
+| `font-bundle-unreadable` | 无法读取随包字体。请核查安装文件和访问权限，必要时从可信包重新安装 |
 | `unsupported-geometry` | 图块、样条或其他几何条件无法可靠处理。具体原因见 `details` |
+| `unsupported-geometry` 的 `fit-tangent` 详情 | 多点拟合样条有端点切向，记录不匹配、向量无效、非平面或参数类型不在已支持范围。请核对原图的曲线类型和拟合数据 |
 | `unsupported-geometry` 的属性详情 | `ambiguous-attribute` 表示标签重复或归属不明，`block-attribute-link` 表示实例关联清单与解码记录不一致，`block-attribute-value` 表示缺少可可靠匹配的属性值 |
 | `invalid-extents`、`blank-preview` | 缺少有效范围或没有可见图形。核对图元位置、可见性和比例 |
 | `preview-rejected` | 质量检查未通过。`details` 可能含 `touch-edge`、`sparse-output`、`unresolved-dimension` 等原因 |
@@ -43,8 +52,15 @@
 
 成功时仍应检查 `InsertResult.warnings`。详见 [自动预览与字体](rendering.md)。未细分的错误可能使用 `drawing-error` 或 `preview-failed`。
 
+在 0.2.0 中，`review-spline-tangents` 表示有拟合样条未找到相应的原始记录。多点拟合可能沿用自然边界，需核对曲线两端。两点拟合仍要求能核对两端方向。空模型或只有明确隐藏的块时可能收到 `empty-model`。
+
 ## 输出冲突和恢复
 
 文件和目录访问错误保持原生 `OSError` 类型，非法尺寸仍使用 `ValueError`。指定的字体目录不存在时抛出 `FileNotFoundError`，传入普通文件时抛出 `NotADirectoryError`。
 
 输出先写入目标目录的独立临时文件，完成刷新后由文件系统独占提交。预检后出现同名文件也会报冲突。批量提取以单个 DWG 为提交单位，不会回滚已完成文件。文件级失败时读取异常上的 `completed_paths`、`failed_index` 和 `failed_path`。有并发写入时，成功清单只包括本次调用已提交的路径。
+
+0.2.0 区分两种清理失败。
+
+- 写入或独占提交失败，且清理临时文件也失败时，原异常保留。检查 `__notes__` 中的清理信息，同名冲突仍按 `FileExistsError` 处理。
+- 在 Linux 上，硬链接建立成功后若临时名清理失败，输出有效，程序发出 `RuntimeWarning`。默认继续执行。若警告被升级为异常，`completed_paths` 包括刚完成的文件，`temporary_path` 指向残留名。先核实已写文件和残留名是否仍指向同一个文件，避免重试覆盖、误删或把残留临时文件一同分享。不要向该临时名写入数据。

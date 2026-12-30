@@ -1,4 +1,4 @@
-"""Build and verify native three-stream CFBs using in-memory Windows storage only."""
+"""Windows IStorage reference for independent acceptance. Never part of dwg_docx."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
-from .errors import StorageError as CadOleError
+from dwg_docx.errors import StorageError as CadOleError
 
 DEFAULT_PROGID = "AutoCAD.Drawing"
 OLE_STREAM = bytes.fromhex("0100000208000000000000000000000000000000")
@@ -190,3 +190,28 @@ def _build_memory_cfb(streams: Mapping[str, bytes], clsid: str) -> bytes:
     finally:
         lockbytes = None
         gc.collect()
+
+
+def main() -> None:
+    """Compare the reference storage, Rust bytes and both readers in memory."""
+    from dwg_docx._template import CID
+    from dwg_docx._writer import select_writer
+    from dwg_docx.extract import read_contents
+
+    write = select_writer()
+    lengths = (256, 4095, 4096, 4097, 65536, 7_085_568)
+    for size in lengths:
+        data = b"AC1032" + bytes(5) + b"X" * (size - 11)
+        reference = build_ole_bin(data, CID)
+        rust = write(data)
+        expected = {"Contents": data, "\x01Ole": OLE_STREAM, "\x03ObjInfo": OBJINFO_STREAM}
+        for blob in (reference, rust):
+            if read_root_clsid(blob) != CID or read_bin_streams(blob) != expected:
+                raise RuntimeError(f"Unexpected Windows storage at {size} bytes")
+            if read_contents(blob) != data:
+                raise RuntimeError(f"Unexpected recovered payload at {size} bytes")
+    print(f"Windows IStorage and Rust agree on {len(lengths)} synthetic inputs.")
+
+
+if __name__ == "__main__":
+    main()

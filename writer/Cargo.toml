@@ -1,0 +1,15 @@
+[package]
+name = "dwg-docx-writer"
+version = "0.2.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "In-memory DWG compound storage for dwg-docx"
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+[dependencies]
+cfb = "=0.17.0"
+pyo3 = { version = "=0.27.2", features = ["abi3-py312", "extension-module"] }
+[profile.release]
+strip = true

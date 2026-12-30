@@ -10,16 +10,60 @@ from email.message import EmailMessage
 from pathlib import Path
 from unittest.mock import patch
 
+from packaging.requirements import Requirement
+
 ROOT = Path(__file__).resolve().parents[2]
 audit = runpy.run_path(str(ROOT / "scripts/check_distribution.py"))
 
 
 class DistributionTests(unittest.TestCase):
+    def test_runtime_requirements_have_no_separate_writer_or_windows_dependency(self):
+        project = audit["PROJECT"]
+        self.assertNotIn("optional-dependencies", project)
+        pins = (ROOT / "requirements/baseline.txt").read_text("utf8").splitlines()
+        self.assertLessEqual(set(project["dependencies"]), set(pins))
+        for item in map(Requirement, pins):
+            self.assertIsNone(item.marker)
+            self.assertNotIn(item.name, {"pywin32", "dwg-docx-writer", "maturin"})
+
+    def test_reference_is_separate_from_runtime_and_source_archives(self):
+        files = audit["public_files"]()
+        self.assertNotIn("scripts/native_storage.py", files)
+        self.assertIn("scripts/native_storage.py", audit["REPOSITORY_ONLY"])
+        self.assertNotIn("src/dwg_docx/storage.py", files)
+        for path in ("writer/Cargo.toml", "writer/Cargo.lock", "writer/src/lib.rs"):
+            self.assertIn(path, files)
+
+    def test_extension_checks_format_arch_and_local_paths(self):
+        check = audit["_extension"]
+        elf = b"\x7fELF\x02\x01" + bytes(10) + b"\x03\x00\x3e\x00PyInit__native"
+        check("writer.so", elf)
+        for name, bad in [
+            ("writer.pyd", elf),
+            ("writer.so", elf[:20]),
+            ("writer.so", elf.replace(b"\x3e", b"\xb7")),
+            ("writer.so", elf + b"_private"),
+            ("writer.so", elf + b"Z:" + b"/build"),
+        ]:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                check(name, bad)
+
     def test_unlisted_classifier_is_rejected_before_building(self):
         invalid = [*audit["PROJECT"]["classifiers"], "Topic :: Scientific/Engineering :: CAD"]
         with patch.dict(audit["PROJECT"], classifiers=invalid):
             with self.assertRaisesRegex(ValueError, "classifiers"):
                 audit["public_files"]()
+
+    def test_both_wheel_platforms_must_be_declared(self):
+        for platform in ("Microsoft :: Windows", "POSIX :: Linux"):
+            classifiers = audit["PROJECT"]["classifiers"].copy()
+            classifiers.remove("Operating System :: " + platform)
+            with (
+                self.subTest(platform=platform),
+                patch.dict(audit["PROJECT"], classifiers=classifiers),
+            ):
+                with self.assertRaisesRegex(ValueError, "platform coverage"):
+                    audit["public_files"]()
 
     def test_reviewed_project_urls(self):
         check = audit["_project_url_metadata"]
@@ -224,8 +268,10 @@ class DistributionTests(unittest.TestCase):
         files = audit["public_files"]()
         self.assertIn("scripts/check_distribution.py", files)
         self.assertIn(audit["PROJECT"]["readme"], files)
-        self.assertIn(audit["STEM"].encode() + b"-py3-none-any.whl", files["README.md"])
-        self.assertIn(audit["STEM"].encode() + b".tar.gz", files["README.md"])
+        for tag in audit["PLATFORMS"]:
+            name = f"{audit['STEM']}-{tag}.whl"
+            self.assertIn(name.encode(), files["docs/package.md"])
+        self.assertIn(b"pip install dwg-docx", files["README.md"])
 
     def test_manifest_paths(self):
         for name in ("_private/log.md", "../file.py", "src/*.py", "LICENSE.exe", "sample.dwg"):
@@ -234,7 +280,7 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(audit["_source_name"]("include LICENSE"), "LICENSE")
 
     def test_standalone_description(self):
-        current = b"example-1-py3-none-any.whl"
+        current = " ".join(f"example-1-{tag}.whl" for tag in audit["PLATFORMS"]).encode()
         check = audit["_check_description"]
         check(current + b" [help](https://example.org/)", "example-1")
         with self.assertRaises(ValueError):
@@ -244,31 +290,43 @@ class DistributionTests(unittest.TestCase):
 
     def test_license_manifest_matches_declaration(self):
         check = audit["_check_license_files"]
-        files = {"LICENSE": b"test data"}
-        declaration = {"file": "LICENSE"}
-        check({}, None)
-        check(files, declaration)
-        for source, field in ((files, None), ({}, declaration), ({"LICENSE": b" "}, declaration)):
-            with self.subTest(source=source, field=field), self.assertRaises(ValueError):
+        files = {name: b"test data" for name in (*audit["LICENSE_FILES"], audit["FONT"])}
+        files["FONT-LICENSE.txt"] = (ROOT / "FONT-LICENSE.txt").read_bytes()
+        check(files, "MIT AND OFL-1.1")
+        for source, field in (
+            (files, "MIT"),
+            ({}, "MIT AND OFL-1.1"),
+            ({"LICENSE": b"test"}, "MIT AND OFL-1.1"),
+        ):
+            with self.assertRaises(ValueError):
                 check(source, field)
 
-    def test_development_metadata_without_license(self):
-        check = audit["_license_metadata"]
-        check(EmailMessage(), None)
-        for field in ("License", "License-File", "License-Expression"):
-            info = EmailMessage()
-            info[field] = "test data"
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                check(info, None)
+    def test_incomplete_font_notice_cannot_pass_as_nonempty_text(self):
+        files = audit["public_files"]()
+        notice = files["FONT-LICENSE.txt"].replace(b"\r\n", b"\n")
+        files["FONT-LICENSE.txt"] = notice.replace(b"\n", b"\r\n")
+        audit["_check_license_files"](files, "MIT AND OFL-1.1")
+        for altered in (notice.split(b"\n", 4)[-1], notice[:500]):
+            files["FONT-LICENSE.txt"] = altered
+            with self.assertRaisesRegex(ValueError, "OFL notice"):
+                audit["_check_license_files"](files, "MIT AND OFL-1.1")
 
-    def test_packaged_text_must_match(self):
+    def test_metadata_requires_font_license_and_combined_expression(self):
         check = audit["_license_metadata"]
         info = EmailMessage()
-        info["License"] = "first second"
+        info["License-Expression"] = "MIT AND OFL-1.1"
         info["License-File"] = "LICENSE"
-        check(info, b"first\nsecond")
         with self.assertRaises(ValueError):
-            check(info, b"different")
-        info["License-File"] = "extra.txt"
+            check(info)
+        info["License-File"] = "writer/THIRD_PARTY.txt"
         with self.assertRaises(ValueError):
-            check(info, b"first second")
+            check(info)
+        info["License-File"] = "FONT-LICENSE.txt"
+        check(info)
+        for field in ("License-Expression", "License-File", "License"):
+            extra = EmailMessage()
+            for k, v in info.items():
+                extra[k] = v
+            extra[field] = "other"
+            with self.assertRaises(ValueError):
+                check(extra)
