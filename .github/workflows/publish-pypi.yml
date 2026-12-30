@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Enter dwg-docx==0.2.0 to publish the three verified GitHub release assets
+        description: Enter dwg-docx==0.2.0 to publish the three verified PyPI files with revised guides
         required: true
         type: string
 
@@ -34,8 +34,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir dist
-          cd dist
+          mkdir originals
+          cd originals
           base=https://github.com/SuigintouAi/dwg-docx/releases/download/v0.2.0
           for file in dwg_docx-0.2.0-cp312-abi3-manylinux_2_28_x86_64.whl dwg_docx-0.2.0-cp312-abi3-win_amd64.whl dwg_docx-0.2.0.tar.gz; do
             curl --fail --silent --show-error --location --retry 3 \
@@ -45,6 +45,92 @@ jobs:
           baadbb89bb47ebec61520c59b29a6b5d25d30d690faa2b794bd29d3c60aa1b23  dwg_docx-0.2.0-cp312-abi3-manylinux_2_28_x86_64.whl
           161b0a9429446584d4138e101e24c17d5d8e9cf132a4f0a37df8893c7a9113e3  dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
           75827ffe3efa14a4c1fb4e5f5769e8d4e988d5fd7e81e5871c2a875e1febfbf1  dwg_docx-0.2.0.tar.gz
+          SUMS
+
+      - name: Refresh the documentation from this exact commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init --quiet docs-source
+          git -C docs-source fetch --quiet --no-tags --depth=1 https://github.com/SuigintouAi/dwg-docx.git "$GITHUB_SHA"
+          git -C docs-source checkout --quiet --detach "$GITHUB_SHA"
+          test "$(git -C docs-source rev-parse HEAD)" = "$GITHUB_SHA"
+          python3.12 -I -B - <<'PY'
+          # Use the released code and native binaries verbatim. Only Markdown, the
+          # long description and the wheel records are allowed to change.
+          import base64
+          import gzip
+          import hashlib
+          import io
+          import tarfile
+          import zipfile
+          from pathlib import Path
+
+          project = Path("docs-source")
+          original = Path("originals")
+          dist = Path("dist")
+          dist.mkdir()
+          description = (project / "docs/package.md").read_bytes()
+          source = "dwg_docx-0.2.0.tar.gz"
+
+          with tarfile.open(original / source) as archive:
+              previous = archive.extractfile("dwg_docx-0.2.0/docs/package.md").read()
+
+
+          def update_description(data):
+              headers, separator, body = data.partition(b"\n\n")
+              if body != previous + b"\n":
+                  raise ValueError("Unexpected original description")
+              return headers + separator + description + b"\n"
+
+
+          def record(name, data):
+              digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=")
+              return name.encode() + b",sha256=" + digest + b"," + str(len(data)).encode()
+
+
+          for wheel in original.glob("*.whl"):
+              with zipfile.ZipFile(wheel) as src, zipfile.ZipFile(dist / wheel.name, "x") as dst:
+                  key = "dwg_docx-0.2.0.dist-info/METADATA"
+                  before = src.read(key)
+                  after = update_description(before)
+                  for item in src.infolist():
+                      data = src.read(item)
+                      if item.filename == key:
+                          data = after
+                      elif item.filename.endswith("/RECORD"):
+                          old = record(key, before)
+                          if data.count(old) != 1:
+                              raise ValueError("Unexpected METADATA record")
+                          data = data.replace(old, record(key, after))
+                      dst.writestr(item, data)
+
+          with tarfile.open(original / source) as src, (dist / source).open("xb") as raw:
+              with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as compressed:
+                  with tarfile.open(mode="w", fileobj=compressed) as dst:
+                      for item in src:
+                          if not item.isfile():
+                              raise ValueError("Expected regular files")
+                          path = item.name.removeprefix("dwg_docx-0.2.0/")
+                          data = src.extractfile(item).read()
+                          if path == "PKG-INFO":
+                              data = update_description(data)
+                          elif path.endswith(".md"):
+                              data = (project / path).read_bytes()
+                          item.size = len(data)
+                          dst.addfile(item, io.BytesIO(data))
+          PY
+
+      - name: Check the exact PyPI files tested before dispatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          test "$(find . -type f | wc -l)" -eq 3
+          sha256sum --check --strict - <<'SUMS'
+          c992d8980d93abf1f541074007e4f3bef3c8bdb69af8627d89997c5549314c8e  dwg_docx-0.2.0-cp312-abi3-manylinux_2_28_x86_64.whl
+          120ca623e4f68680687222ee9b101069bb8efc0bd612b487c9ad9e487ef345c6  dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
+          0a672f2f280704de32eef63f0c99efd4600586cb1af5536f9410699ffa73214a  dwg_docx-0.2.0.tar.gz
           SUMS
 
       - name: Publish verified distributions with PyPI Trusted Publishing
