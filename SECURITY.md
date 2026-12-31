@@ -1,5 +1,7 @@
 # 安全与隐私 · Security and privacy
 
+[简体中文](#对外发送-docx-前) · [English](#before-sharing-a-docx) · [Extraction / 提取](docs/api.md#extract_dwgs)
+
 只处理来源可信的文件。渲染子进程、文件大小限制和格式检查不能保证恶意输入安全。打开文档中的嵌入对象前，请确认来源。
 
 ## 对外发送 DOCX 前
