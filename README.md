@@ -2,15 +2,15 @@
 
 [English guide](README.en.md) · [简体中文](README.zh-CN.md) · [API](docs/api.md) · [PyPI](https://pypi.org/project/dwg-docx/) · [GitHub Release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0)
 
-**把 DWG 插进报告，打开就能看图，接手修改时还能取回原图。** [中文安装与示例](README.zh-CN.md) · [每个文件是做什么的](docs/files.md) · [作者寄语](#作者寄语)
+**dwg-docx 0.2.0** · CPython 3.12 (64-bit) · Windows x64 · Linux x86-64 (glibc 2.28+)
 
-**Embed a DWG in a DOCX report and get the original drawing back.** Readers see a PNG preview. The next person editing the drawing can extract the DWG from the same file.
+**Python library for DWG drawings in DOCX reports.** Embed a DWG in a DOCX file as an AutoCAD OLE object with a PNG preview. List or extract the embedded drawings and resize their display boxes without installing Word or AutoCAD. In-place editing requires compatible desktop software.
 
-> **New in 0.2.0** · Generate reports on a headless Linux server and open them on Windows. The same five Python operations work on both platforms. [Deployment and migration](docs/writer.md) · [Fixed rows and page breaks](docs/sizing.md#layout)
+将 DWG 作为 AutoCAD OLE 对象嵌入 DOCX，自动生成 PNG 预览。支持枚举、提取内嵌图纸和调整显示尺寸。五个接口均无需安装 Word 或 AutoCAD。在文档内双击编辑对象需要兼容的桌面软件。 [中文安装与示例](README.zh-CN.md) · [字体配置](README.zh-CN.md#fonts) · [作者寄语](#作者寄语)
 
-**Windows x64 · Linux x86-64 (glibc 2.28+) · CPython 3.12** · [MIT code](LICENSE) · [OFL 1.1 font](FONT-LICENSE.txt)
+**Changes since 0.1.0** · Headless Linux support, a bundled OLE writer on both platforms, local font mapping and stricter dimension checks. [Upgrade guide](docs/writer.md#upgrading) · [Release notes](CHANGELOG.md#release-020)
 
-All five Python operations work without Word or AutoCAD. Double-click editing requires a desktop application that can activate the embedded AutoCAD object.
+**0.2.0 主要变化**　新增无桌面 Linux 支持，两端内置同一套 OLE 写入器。支持本地字体映射，加强尺寸标注读数核验。[升级指南](docs/writer.md#迁移) · [变更记录](CHANGELOG.md#zh-020)
 
 [Browse the repository by task](docs/files.md) · [按用途查找源码、示例和测试](docs/files.md)
 
@@ -77,7 +77,7 @@ from dwg_docx import create_docx, extract_dwgs
 
 source = Path("drawing.dwg")
 report = create_docx(source, "report.docx")
-print(report.warnings)
+print(report.fonts, report.warnings)
 
 [recovered] = extract_dwgs(report.output, "recovered")
 assert recovered.read_bytes() == source.read_bytes()
@@ -87,9 +87,15 @@ The new A4 report contains the preview and the complete drawing. The example che
 
 > **Before sharing a report**, check the entire DWG, including hidden layers, title blocks and metadata. Recipients can recover details missing from the preview. [Sharing checklist](SECURITY.md)
 
-### No drawing handy?
+<a name="no-drawing-handy"></a>
 
-Download `dwg_docx-0.2.0.tar.gz` from the [release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0). The [source walkthrough](README.en.md#run-the-example) uses [make_sample.py](examples/make_sample.py) to generate a four-hole plate. Here is an example preview.
+### Generate a sample DWG
+
+With the wheel installed, run this from the [source distribution](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0) root using the same interpreter. The script creates a four-hole plate for the example above. Skip this step if `drawing.dwg` already exists.
+
+```console
+python examples/make_sample.py drawing.dwg
+```
 
 <img src="docs/four-holes.png" width="440" alt="DOCX preview of a rectangular plate with a hole near each corner">
 
@@ -102,6 +108,10 @@ Download `dwg_docx-0.2.0.tar.gz` from the [release](https://github.com/Suigintou
 | Inspect the drawings without writing files | [`list_drawings`](docs/api.md#list_drawings) | Drawing bytes, sizes and available previews |
 | Recover the DWGs from a report | [`extract_dwgs`](docs/api.md#extract_dwgs) | Paths in document order |
 | Shrink the display box after editing | [`fit_drawings`](docs/api.md#fit_drawings) | New DOCX and changed indexes |
+
+### Preview fonts and size
+
+`create_docx` and `insert_dwg` accept `font_dir` for local filename matching and `font_map` for explicit replacements. Check `result.fonts` and `result.warnings`. Substitution can change text width and preview height. [Configure fonts](README.en.md#fonts) · [Result fields](docs/api.md#results) · [Errors and recovery](docs/diagnostics.md) · [Fixed rows](docs/sizing.md#layout)
 
 **Scope.** Model space in AC1027 and AC1032 drawings, and embedded objects in the main body and tables of conventional Transitional DOCX files. Check warnings and compare important dimensions with the DWG. Text, hatches and annotations can differ from a CAD display. [Compatibility](docs/compatibility.md) · [Known limitations](docs/known-issues.md)
 

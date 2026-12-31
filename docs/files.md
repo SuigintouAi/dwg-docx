@@ -2,9 +2,11 @@
 
 [Home](../README.md) · [中文指南](../README.zh-CN.md) · [API](api.md) · [Architecture · 运行流程](architecture.md)
 
-GitHub shows the last commit that touched each path. Several rows can share a commit title. Use the **Purpose** column here to see what each file does.
+GitHub shows the latest commit for each path. Use this index for file descriptions and the links below for common tasks.
 
-GitHub 文件列表中间那一列显示最近一次改动该路径的提交标题。同一笔提交改过多个文件，它们就会显示同一句话。想找某个文件的用途，直接看下面各表的**作用**一栏。
+GitHub 文件列表显示各路径最近一次提交的标题。下方索引按用途说明每个文件，常用操作可从以下入口查看。
+
+[Fonts / 字体](api.md#fonts) · [Template positions / 模板定位](api.md#positions) · [Recovery / 提取恢复](api.md#extract_dwgs) · [Errors / 排错](diagnostics.md) · [Size / 尺寸](sizing.md#layout)
 
 ## Where to start · 先看哪里
 
