@@ -1,16 +1,22 @@
 # dwg-docx
 
-[Home](README.md) · [简体中文](README.zh-CN.md) · [API](docs/api.md) · [File guide](docs/files.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
+[简体中文](README.zh-CN.md) · [Home](README.md) · [API](docs/api.md) · [PyPI](https://pypi.org/project/dwg-docx/) · [GitHub Release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0)
 
-> [Deploy on Windows or Linux](docs/writer.md) with the bundled Rust writer and [OFL 1.1 fallback font](FONT-LICENSE.txt). For template reports, check [fixed rows and page breaks](docs/sizing.md#layout).
+**dwg-docx 0.2.0** · CPython 3.12 (64-bit) · Windows x64 · Linux x86-64 (glibc 2.28+)
 
-**Windows x64 · Linux x86-64 · CPython 3.12 · dwg-docx 0.2.0**
+Embed a DWG in a DOCX file as an AutoCAD OLE object with a PNG preview. List or extract the embedded drawings and resize their display boxes without installing Word or AutoCAD. In-place editing requires compatible desktop software.
 
-Embed a DWG drawing as a native AutoCAD OLE object in a DOCX document. Readers see a generated PNG preview and can recover the embedded drawing. All five Python operations work without Word or AutoCAD. Interactive editing requires desktop software that can activate the object.
+[Install](#install) · [Five operations](#run-the-example) · [Fonts](#fonts) · [Insert at a position](#position) · [Resize](#fit) · [Errors](#errors) · [Files](docs/files.md)
 
-## Install from [PyPI](https://pypi.org/project/dwg-docx/)
+> **Check the drawing before sharing the document.** Recipients can extract the entire DWG. Hidden layers, names in the title block and file properties may survive even when they are absent from the preview. Remove sensitive material from a copy and confirm you can share the complete drawing before embedding it. [How to check the final document](SECURITY.md)
 
-Windows PowerShell
+<a name="install"></a>
+
+## Install from PyPI
+
+Use a new 64-bit CPython 3.12 environment. A matching wheel includes the Rust writer and requires no compiler or pywin32. [Check download hashes](CHANGELOG.md#packages-020)
+
+**Windows x64 · PowerShell**
 
 ```powershell
 python -m venv .venv
@@ -18,7 +24,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-Linux x86-64 · glibc 2.28+
+**Linux x86-64 · glibc 2.28+**
 
 ```sh
 python3.12 -m venv .venv
@@ -26,62 +32,191 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip check
 ```
 
-On Linux use `.venv/bin/python` for the examples below. The local wheel example uses Windows PowerShell.
-
-Already have a trusted `plate.dwg`? Save the Python example below as `demo.py` and run `.\.venv\Scripts\python.exe demo.py`. To generate a sample, start from an unpacked [source release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0) and follow the source instructions below.
-
-> **Check the drawing before sharing the document.** Recipients can extract the entire DWG. Hidden layers, names in the title block and file properties may survive even when they are absent from the preview. Remove sensitive material from a copy and confirm you can share the complete drawing before embedding it. [How to check the final document](SECURITY.md)
-
-[Why do the GitHub and PyPI checksums differ?](CHANGELOG.md#packages-020)
+In the examples, `python` means the interpreter with the package installed. Without activation use `.\.venv\Scripts\python.exe` on Windows or `.venv/bin/python` on Linux. Install `dwg-docx` and import `dwg_docx`.
 
 ## Run the example
 
-To run from source, start PowerShell in the source directory with 64-bit CPython 3.12 on your path. The setup script creates a project-local environment and installs pinned dependencies from your configured Python index.
+Place a trusted AC1027 or AC1032 file named `drawing.dwg` in the working directory. The preview uses model space. To generate a four-hole plate instead, unpack the matching [source distribution](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0) and run the following from its root. An installed wheel is sufficient.
 
-```powershell
-.\scripts\setup.ps1 -Online
-$py = '.\.venv\Scripts\python.exe'
-& $py examples/make_sample.py plate.dwg
+```console
+python examples/make_sample.py drawing.dwg
 ```
 
-Save the following as `demo.py` in the same directory and run `& $py demo.py`. The example creates a document, appends the drawing again, fits the second object to a maximum width of 180 points, and verifies both recovered files.
+![Preview of the generated four-hole plate](docs/four-holes.png)
+
+Save this as `demo.py` and run `python demo.py` in that directory. It creates an A4 report, appends a second copy, lists both objects, fits the second to 180 points wide and checks the extracted bytes. Choose new output names and an existing parent directory for each DOCX. Use a fresh directory for a repeat run.
 
 ```python
 from pathlib import Path
-
 from dwg_docx import create_docx, extract_dwgs, fit_drawings, insert_dwg, list_drawings
 
-plate = Path("plate.dwg")
-created = create_docx(plate, "report.docx")
-added = insert_dwg("report.docx", plate, "two.docx")
-print(created.warnings, added.warnings)
+source = Path("drawing.dwg")
+result = create_docx(source, "first.docx")
+print(result.warnings, result.fonts)
 
-for drawing in list_drawings("two.docx"):
-    print(drawing.index, drawing.width_pt, drawing.height_pt)
+added = insert_dwg("first.docx", source, "pair.docx")
+print(added.warnings)
+for item in list_drawings("pair.docx"):
+    print(item.index, item.width_pt, item.height_pt)
+fit_drawings("pair.docx", "fitted.docx", index=1, max_width_pt=180)
 
-fit_drawings("two.docx", "fitted.docx", index=1, max_width_pt=180)
 first, second = extract_dwgs("fitted.docx", "recovered")
-assert first.read_bytes() == second.read_bytes() == plate.read_bytes()
+assert first.read_bytes() == second.read_bytes() == source.read_bytes()
 ```
 
-![PNG preview stored in the DOCX for the generated four-hole plate](docs/four-holes.png)
+Expect `drawing-001.dwg` and `drawing-002.dwg` under `recovered`. Object indexes start at zero and filenames at one. With no matching drawings, extraction returns an empty list. Check dimensions, tolerances and symbols in the preview separately. [Return fields](docs/api.md#results) · [API reference](docs/api.md)
 
-Use new output paths for each run. For a local wheel, create a fresh virtual environment, install the wheel with the following commands and supply your own `plate.dwg`. Only the source distribution includes the example scripts.
+<a name="fonts"></a>
+
+## Configure preview fonts
+
+Only `create_docx` and `insert_dwg` render new previews. Omit both options to use the defaults. Listing, extraction and fitting use existing previews.
+
+| Task | Option | Rules |
+| --- | --- | --- |
+| Match files in a directory | `font_dir` | Use an existing directory. Matching ignores case. A name without an extension must match a unique stem. Subdirectories and symbolic links are skipped. |
+| Specify a substitute | `font_map` | Use the drawing font name, including any extension but no path, as the key. Map it to a local TTF, OTF or TTC file. Only the first face of a collection is used. |
+| Combine settings | Both | An explicit mapping takes priority. Missing glyphs can use a matching local file, system fonts and other candidates. |
+
+**Optional example.** For a drawing that references `TestFont.ttf`, supply a licensed replacement at `fonts/DejaVuSans.ttf`. Adapt both names to your input. Relative mapping paths start in the working directory, independent of `font_dir`. Skip this example without the font file.
+
+```python
+from pathlib import Path
+from dwg_docx import create_docx
+
+fonts = Path("fonts")
+result = create_docx(
+    "drawing.dwg",
+    "report.docx",
+    font_dir=fonts,
+    font_map={"TestFont.ttf": fonts / "DejaVuSans.ttf"},
+)
+print(result.fonts)
+print(result.warnings)
+```
+
+`result.fonts` lists files used for this preview. Check `font-substitution` in `result.warnings`. Text and dimensions can mix fonts by character. A bundled subset with 6,763 GB2312 Han characters and selected extras loads last. Missing glyphs can still prevent output. Check SHX, BigFont, symbols and tight layouts. Substitution can change text width.
+
+Font settings leave the DWG intact. No fonts are downloaded, installed or embedded. Missing paths can raise `FileNotFoundError`. Check `font-map-unreadable` for an unreadable mapping. [Fallback rules](docs/rendering.md#fonts-en) · [Deployment and layout](docs/writer.md#font-layout)
+
+<a name="position"></a>
+
+## Insert into a template
+
+For this independent example, provide `draft.docx` with an empty third body paragraph and an empty first paragraph in the first cell of row two of table one. Each call creates a separate copy. Omitting `target` appends to the body.
+
+```python
+from dwg_docx import insert_dwg, Paragraph, TableCell
+
+insert_dwg("draft.docx", "drawing.dwg", "appended.docx")
+
+insert_dwg("draft.docx", "drawing.dwg", "placed.docx", target=Paragraph(2))
+insert_dwg(
+    "draft.docx", "drawing.dwg", "cell.docx",
+    target=TableCell(table=0, row=1, cell=0, paragraph=0),
+    max_width_pt=240,
+)
+```
+
+Count direct body paragraphs and tables separately from zero. Cells are physical XML cells. A spanning cell counts once. Select the start of a merge. Paragraph properties may remain, but even an empty run, a bookmark or a merge continuation causes `LocationError`. Set size limits explicitly for narrow cells. CAD objects in `mc:AlternateContent` and ambiguous shape associations raise `DocumentError`. Linked objects are skipped. [Position rules](docs/api.md#insert_dwg)
+
+<a name="fit"></a>
+
+## Resize after editing
+
+Use `edited.docx` with at least one embedded drawing, or copy `pair.docx` to that name.
+
+```python
+from dwg_docx import fit_drawings
+
+change = fit_drawings(
+    "edited.docx", "resized.docx", index=0,
+    max_width_pt=240, max_height_pt=135,
+)
+print(change.changed)
+```
+
+Omit `index` to fit all objects. The display box can shrink or stay unchanged. The DWG and preview are preserved. `changed` lists modified indexes as a tuple. Even an empty tuple accompanies a new copy. Size limits default to 420 × 580 points and must be finite, positive and at most 1,584 points. Reserve space for margins and paragraphs. [Fixed rows and page breaks](docs/sizing.md#layout)
+
+<a name="errors"></a>
+
+<a name="before-using-real-documents"></a>
+
+## Errors and recovery
+
+### Recover a drawing
+
+An unusable preview can prevent listing. Try extracting directly if the DWG is intact. A broken DWG stream, external DWG or ambiguous object still stops extraction. Names are checked before writing. A conflict at that stage leaves all files unwritten. Later errors can leave completed files. This example uses `pair.docx` from the first example and a new destination.
+
+```python
+from dwg_docx import extract_dwgs
+
+try:
+    files = extract_dwgs("pair.docx", "recovered-copy")
+except OSError as exc:
+    if hasattr(exc, "failed_index"):
+        print(exc.completed_paths)
+        print(exc.failed_index, exc.failed_path)
+    raise
+```
+
+Use a fresh directory after a partial extraction. Errors reading the input or creating the destination may lack per-file progress.
+
+### Diagnose a failed preview
+
+Use `code` for decisions. Review paths, text and font names in `source` and `details` before sharing a log.
+
+```python
+from dwg_docx import DrawingError, create_docx
+
+try:
+    result = create_docx("drawing.dwg", "checked.docx")
+except DrawingError as exc:
+    print(exc.code, exc.source, exc.index, exc.details, str(exc))
+    raise
+else:
+    print(result.warnings, result.fonts)
+```
+
+A DWG is limited to 64 MiB. The DOCX, declared unpacked total and cumulative embedded drawing data are each limited to 512 MiB. The archive may have up to 10,000 members. [Diagnostics](docs/diagnostics.md)
+
+Check `result.warnings` even after success. Python can also issue `PreviewWarning` for subpixel labels during generation or unusable previews during extraction. Handle those cases separately. Existing outputs raise `FileExistsError` and invalid size limits raise `ValueError`. [Strict checks](docs/rendering.md#tiny-dimensions) · [Tested scope](docs/compatibility.md) · [Limitations](docs/known-issues.md)
+
+## Install a downloaded wheel
+
+Choose one command in a fresh CPython 3.12 environment. Pip may download dependencies. [Offline installation](docs/writer.md#english)
+
+Windows x64
 
 ```powershell
-python -m venv .venv
-$py = '.\.venv\Scripts\python.exe'
-& $py -m pip install --index-url https://pypi.org/simple/ .\dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
-& $py -m pip check
+python -m pip install ./dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
 ```
 
-## Before using real documents
+Linux x86-64
 
-- Use trusted input. Tested drawings use model space in AC1027 or AC1032 files. A DWG is limited to 64 MiB. The library targets standard Transitional DOCX files and the main document body.
-- Omit `target` to append. For an existing empty paragraph, pass `target=Paragraph(2)` or `target=TableCell(table=0, row=1, cell=0)` to `insert_dwg`. Import the location classes from `dwg_docx`. Positions count direct XML children from zero. Merged continuation cells and ambiguous objects are rejected.
-- Inspect warnings and verify critical dimensions against the original. Fonts, hatches, blocks and annotations can differ from the CAD display. Fitting only shrinks or preserves an object's display box.
-- Catch `DrawingError` for library errors and inspect its `code`. A damaged preview can produce a `PreviewWarning` during extraction if the DWG is recoverable. Existing files are protected. An interrupted batch may leave completed files in place. Check `completed_paths` and `failed_index` when present on an `OSError`.
-- For more detail, see the Chinese guides to [compatibility](docs/compatibility.md), [diagnostics](docs/diagnostics.md) and [known limitations](docs/known-issues.md).
+```sh
+python -m pip install ./dwg_docx-0.2.0-cp312-abi3-manylinux_2_28_x86_64.whl
+```
+
+## Install from source
+
+The source archive requires Rust, Cargo and a native linker. For an editable checkout and tests, see [Contributing](CONTRIBUTING.md).
+
+```console
+python -m pip install ./dwg_docx-0.2.0.tar.gz
+```
+
+## Run the example scripts
+
+With the matching library installed, run these from the source directory containing `examples` and `drawing.dwg`. The last command only writes a PNG when small labels require separate review. The four-hole plate produces no review file.
+
+```console
+python examples/create_docx.py drawing.dwg demo.docx
+python examples/insert_dwg.py demo.docx drawing.dwg demo-pair.docx
+python examples/extract_dwg.py demo-pair.docx demo-recovered
+python examples/fit_drawing.py demo-pair.docx demo-fit.docx --width 180 --index 1
+python -I examples/review_dimensions.py drawing.dwg check.png
+```
 
 ## License and commercial use
 

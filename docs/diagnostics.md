@@ -6,6 +6,15 @@
 
 Branch on `DrawingError.code`, not the message text. When known, `source` gives the absolute path and `index` identifies the drawing in document order, starting at zero. Either may be `None`. The `details` tuple can contain drawing or environment information. Remove local paths before sharing a log.
 
+### Identify the signal
+
+| Signal | Output state and next step |
+| --- | --- |
+| `InsertResult.warnings` | The output exists. Inspect the recorded substitutions and dimensions. |
+| `PreviewWarning` | Before writing, a subpixel label can trigger this warning. During extraction, an unusable preview can warn while the DWG is recovered. Scope strict handling to the intended operation. |
+| `DrawingError` | Inspect `code` first. A failed preview cannot produce a new drawing object. |
+| `OSError` or `RuntimeWarning` | Check the output directory and any progress fields before retrying. A completed file can survive a later error. |
+
 ### Check the input first
 
 | Code | What to check |
@@ -15,13 +24,15 @@ Branch on `DrawingError.code`, not the message text. When known, `source` gives 
 | `invalid-document`, `invalid-storage` | Check the DOCX structure, storage and the object's display size. If only the size is ambiguous, try extracting the DWG separately. |
 | `writer-unavailable` | Install the matching wheel and clear `DWG_DOCX_WRITER=windows`. Reading, extracting and fitting do not load the writer. |
 | `external-target`, `invalid-relationship` | Check for external, missing or mistyped targets. |
-| `invalid-location` | Check the empty paragraph, physical table cell or drawing index. |
+| `invalid-location` | Check the physical cell, merge start and zero-based index. A target paragraph may have properties but no runs or bookmarks. [Positions](api.md#positions) |
 
 ### Resource limits
 
 The limit per DWG or embedded Contents stream is 64 MiB (`dwg-too-large`). A DOCX may contain up to 10,000 parts (`too-many-parts`). The compressed file, declared uncompressed total and cumulative DWG data each have a 512 MiB limit (`docx-too-large`, `unpacked-too-large`, `dwg-total-too-large`). Repeated references count each time. Insertion can push a document over the limit. Smaller files may still be expensive to render.
 
 ### Fonts and preview
+
+[Font settings](api.md#fonts) · Use a mapping for `font_map`. A missing file can raise `FileNotFoundError`. Duplicate keys ignoring case, names containing a directory and unsupported file types can raise `ValueError`. An invalid explicit mapping can fail even before its font is needed.
 
 - For `missing-glyph` or `dimension-font`, inspect the reported code points. A dimension can also fail if the chosen file cannot be bound correctly. For `font-ambiguous`, remove duplicates or map a specific file. Check file contents and permissions for `font-map-unreadable` or `font-bundle-unreadable`. [Font setup](writer.md#font-layout)
 - For `unsupported-geometry`, inspect `details` for missing blocks, ambiguous attributes or incomplete spline tangents. For `invalid-extents`, `blank-preview` or `preview-rejected`, inspect model bounds, visible entities and the rendered result.
@@ -38,6 +49,15 @@ Extraction commits each drawing separately. Check `completed_paths`, `failed_ind
 
 五个公开操作的库处理异常都继承 `DrawingError`。使用 `exc.code` 分支处理，`str(exc)` 供人阅读。可定位时 `source` 是输入文件的绝对路径，`index` 是正文内从 0 开始的 CAD 序号。两者缺省为 `None`。`details` 是补充信息元组，内容可能因图纸和环境而异。写入共享日志前请留意路径中包含的本机信息。
 
+### 区分提示与异常
+
+| 类型 | 输出状态与处理 |
+| --- | --- |
+| `InsertResult.warnings` | 文档已生成，核对字体替代、标注等提示。 |
+| `PreviewWarning` | 亚像素标注可在写入前触发警告。提取时预览损坏也会发出警告，DWG 仍可能恢复。严格模式只用于需要阻止写出的操作。 |
+| `DrawingError` | 先检查 `code`。预览失败时无法生成新对象。 |
+| `OSError` 或 `RuntimeWarning` | 重试前检查输出目录与进度字段。部分文件可能已经成功写入。 |
+
 ### 无效输入与文档
 
 在 0.2.0 中，若 `fit_drawings` 报 `invalid-document`，先按 `source`、`index` 检查对应对象的显示框和预览。序号按正文 XML 存储顺序计算，含尚未处理的修订。对象容器或形状引用错误也会尽可能标明序号。无法确定对象时不推测序号。若仅有尺寸歧义，可先单独提取原图。
@@ -50,7 +70,7 @@ Extraction commits each drawing separately. Check `completed_paths`, `failed_ind
 | `invalid-document`、`invalid-storage` | 文档结构有歧义、包损坏或无法读取 OLE 存储。保留原件，核对错误中的对象信息 |
 | `writer-unavailable` | 确认当前解释器安装了匹配平台的完整 wheel，清除旧的 `DWG_DOCX_WRITER=windows` 设置。枚举、提取和尺寸适配无需加载内置扩展 |
 | `external-target`、`invalid-relationship` | 需要内部部件的关系指向外部、缺失或类型不符。不跟随外部引用。仅预览关系失败时可单独提取 |
-| `invalid-location` | 核对目标空段落、物理单元格或图纸序号 |
+| `invalid-location` | 检查从 0 开始的索引、实际存储的单元格与合并起始格。段落可保留属性，不能包含空文本运行或书签。[定位示例](api.md#positions) |
 
 ### 资源限制
 
@@ -68,11 +88,13 @@ Extraction commits each drawing separately. Check `completed_paths`, `failed_ind
 
 ### 字体和渲染
 
+[字体配置](api.md#fonts) · `font_map` 应为映射。路径不存在可能引发 `FileNotFoundError`，忽略大小写后键重复、键含目录或文件格式不支持可能引发 `ValueError`。未用到映射中的字体也会预先检查路径。
+
 遇到 `review-subpixel-dimension` 或 `review-no-ink-dimension` 时，先检查全图中远端对象和块比例，见[极小标注核查与交付保护](rendering.md#tiny-dimensions)。单独生成核对图时，`dimension-review-limit` 表示超过 64 条，`dimension-review-empty` 表示某条放大后仍未形成有效图形。两者都不会输出部分核对图。这些限制不改变正常 DOCX 的图幅。
 
 | 错误码 | 含义与建议 |
 |---|---|
-| `missing-glyph` | 找不到字符字形。根据 `details` 中的码位和图元信息查找缺字，核对候选字体、`font_dir` 和`font_map` |
+| `missing-glyph` | 找不到字符字形。根据 `details` 中的码位和图元信息查找缺字，核对候选字体、`font_dir` 和 `font_map` |
 | `font-ambiguous` | 遇到重名文件。移出重复项，或用 `font_map` 指定所需文件 |
 | `font-map-unreadable` | 无法读取明确映射的字体。检查文件内容及访问权限。路径不存在时保留 Python 原生路径异常 |
 | `dimension-font` | 标注仍有缺字，或选定的文件无法准确绑定。缺字时列出最多 32 个未覆盖码位，包含检查字高时可能缺少的 H。请提供对应字体 |

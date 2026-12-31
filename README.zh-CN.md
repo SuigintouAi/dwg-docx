@@ -1,18 +1,22 @@
 # dwg-docx
 
-[English](README.md) · [五个操作](docs/api.md) · [逐个文件说明](docs/files.md) · [安装与完整示例](docs/package.md#简体中文) · [兼容范围](docs/compatibility.md) · [反馈与贡献](CONTRIBUTING.md)
+[English](README.en.md) · [首页](README.md) · [API](docs/api.md) · [PyPI](https://pypi.org/project/dwg-docx/) · [GitHub Release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0)
 
-> 现在可以在无桌面的 Linux 服务器上批量生成报告，再拿到 Windows 上打开。两端共用内置 Rust 写入器。见[离线部署与迁移](docs/writer.md#简体中文)和[固定行高与临界分页](docs/sizing.md#layout)。
+**dwg-docx 0.2.0** · CPython 3.12 (64-bit) · Windows x64 · Linux x86-64 (glibc 2.28+)
 
-**dwg-docx 0.2.0** · Windows x64 · Linux x86-64 · CPython 3.12 · [MIT 代码](LICENSE) · [OFL 1.1 字体](FONT-LICENSE.txt) · [PyPI](https://pypi.org/project/dwg-docx/)
+将 DWG 作为 AutoCAD OLE 对象嵌入 DOCX，自动生成 PNG 预览。支持枚举、提取内嵌图纸和调整显示尺寸。五个接口均无需安装 Word 或 AutoCAD。在文档内双击编辑对象需要兼容的桌面软件。
 
-**把 DWG 嵌入 DOCX，自动生成预览，随时取回原图。** 可以新建文档，也可以把图纸插入已有文档的空段落。五个操作都无需安装 Word 或 AutoCAD。双击编辑嵌入对象时才需要能激活该对象的桌面软件。
+[安装](#install) · [五个操作](#round-trip) · [字体配置](#fonts) · [指定插入位置](#position) · [尺寸适配](#fit) · [异常处理](#errors) · [文件索引](docs/files.md)
+
+> **分享文档前，请先检查原图。** 收件人可以从 DOCX 中提取完整的 DWG。即使预览里看不到，隐藏图层、图框里的姓名和文件属性等信息也可能保留在原图中。请先在副本里清除不宜外发的内容，确认有权分享整份图纸，再嵌入文档。[如何检查交付文件](SECURITY.md)
+
+<a name="install"></a>
 
 ## 从 PyPI 安装
 
 使用 64 位 CPython 3.12 和新建的虚拟环境。安装预编译 wheel 无需 Rust 工具链或 pywin32。[为什么 GitHub 和 PyPI 上同名文件的校验值不同？](CHANGELOG.md#packages-020)
 
-Windows PowerShell
+**Windows x64 · PowerShell**
 
 ```powershell
 python -m venv .venv
@@ -20,7 +24,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-Linux x86-64 · glibc 2.28+
+**Linux x86-64 · glibc 2.28+**
 
 ```sh
 python3.12 -m venv .venv
@@ -28,82 +32,86 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip check
 ```
 
-在 Linux 上运行下文的 Python 示例时，将解释器路径换为 `.venv/bin/python`。
+下文的 `python` 指已安装本包的解释器。未激活虚拟环境时，Windows 使用 `.\.venv\Scripts\python.exe`，Linux 使用 `.venv/bin/python`。分发名为 `dwg-docx`，导入名为 `dwg_docx`。
 
-有图纸时，把下面的[第一份文档](#第一份文档)示例保存为 `demo.py`，与 `drawing.dwg` 放在当前目录，再运行 `.\.venv\Scripts\python.exe demo.py`。也可以[从本地安装包运行](#从本地安装包运行)或[从源码生成样图](#从源码运行)。
-
-如果模板的行高是固定的，请给段落和单元格边距留出空间。编辑后重新检查图纸、下一行文字和页码。
-
-> **分享文档前，请先检查原图。** 收件人可以从 DOCX 中提取完整的 DWG。即使预览里看不到，隐藏图层、图框里的姓名和文件属性等信息也可能保留在原图中。请先在副本里清除不宜外发的内容，确认有权分享整份图纸，再嵌入文档。[如何检查交付文件](SECURITY.md)
-
-初次使用可先看[安装及五个操作的完整示例](docs/package.md#简体中文)。如果手边没有 DWG，可从[源码示例](#从源码运行)生成测试图。
+<a name="round-trip"></a>
 
 ## 第一份文档
 
-在安装了本包的 Python 环境中运行以下代码。示例里的路径都可以替换为 `pathlib.Path`。输出文件须为新路径。
+在工作目录放入一张可信的 AC1027 或 AC1032 图纸，命名为 `drawing.dwg`。预览取自模型空间。没有图纸时，可解压同版本[源码发行包](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0)，在解压目录运行以下命令生成四孔板。已安装 wheel 时无需重新编译。
 
-```python
-from dwg_docx import create_docx, extract_dwgs, list_drawings
-
-result = create_docx("drawing.dwg", "drawing.docx")
-print(result.width_pt, result.height_pt, result.warnings)
-
-for drawing in list_drawings("drawing.docx"):
-    print(drawing.index, drawing.prog_id, len(drawing.data))
-
-paths = extract_dwgs("drawing.docx", "recovered")
-print(paths)
+```console
+python examples/make_sample.py drawing.dwg
 ```
 
-新建文档使用 A4 页面。初始预览为 PNG。提取按正文顺序输出 `drawing-001.dwg` 等文件。没有目标对象时返回空列表。多个对象重名时仍按顺序区分。图纸索引从 0 开始，文件编号从 1 开始。插入新对象后请重新枚举。
+![自制四孔板在 DOCX 中的实际预览](docs/four-holes.png)
 
-### 预览损坏或提取中断
-
-`extract_dwgs` 可以单独取回完整的 DWG。若预览缺失、引用失效或没有通过格式检查，会发出标明图纸索引的 `PreviewWarning`。外部预览不会被访问。外部 DWG、不可读的 OLE 存储和存在歧义的对象仍会中止提取。插入和调整尺寸要求已有 CAD 对象的预览通过检查。
-
-提取前检查全部目标文件名。重名时不会写入任何图纸。中途写入失败时保留已完成的文件，异常类型沿用 Python 的文件系统错误。可按下例获取本次进度。
+将下例保存为 `demo.py`，在同一目录运行 `python demo.py`。示例新建 A4 文档，追加同一张图，枚举两个对象，将第二张图的显示宽度限制为 180 磅，再提取并逐字节核对两份 DWG。输出文件必须使用新名称，输出 DOCX 的父目录必须已存在。重跑时请换用空目录。
 
 ```python
-from dwg_docx import extract_dwgs
+from pathlib import Path
+from dwg_docx import create_docx, extract_dwgs, fit_drawings, insert_dwg, list_drawings
 
-try:
-    files = extract_dwgs("report.docx", "recovered")
-except OSError as exc:
-    if hasattr(exc, "failed_index"):
-        print(exc.completed_paths)  # 本次已写入文件的绝对路径元组
-        print(exc.failed_index, exc.failed_path)  # 失败的图纸索引和目标路径
-    raise
+source = Path("drawing.dwg")
+result = create_docx(source, "first.docx")
+print(result.warnings, result.fonts)
+
+added = insert_dwg("first.docx", source, "pair.docx")
+print(added.warnings)
+for item in list_drawings("pair.docx"):
+    print(item.index, item.width_pt, item.height_pt)
+fit_drawings("pair.docx", "fitted.docx", index=1, max_width_pt=180)
+
+first, second = extract_dwgs("fitted.docx", "recovered")
+assert first.read_bytes() == second.read_bytes() == source.read_bytes()
 ```
 
-再次提取整批时请使用新目录。读取输入或创建目录阶段的系统错误没有逐文件进度。即使同名文件在预检后才出现，提交时也不会覆盖它。冲突会触发 `FileExistsError`，其 `filename` 指向发生冲突的目标文件。
+`recovered` 中应有 `drawing-001.dwg` 和 `drawing-002.dwg`。对象索引从 0 开始，输出文件从 1 编号。没有匹配对象时提取返回空列表。成功取回原图仍需核对预览中的尺寸、公差和符号。[返回字段](docs/api.md#results) · [接口速查](docs/api.md)
 
-### 诊断输入与渲染失败
+<a name="fonts"></a>
 
-用 `code` 判断错误类型，`source` 和 `index` 在可定位时提供输入路径和文档中的图纸序号。缺字错误的 `details` 可包含文字图元句柄和 Unicode 码位。
+## 配置预览字体
+
+仅 `create_docx` 和 `insert_dwg` 生成新预览。两项参数都可省略。枚举、提取和尺寸适配沿用已有预览。
+
+| 需求 | 参数 | 规则 |
+| --- | --- | --- |
+| 自动匹配目录中的文件 | `font_dir` | 指向已有目录，按文件名匹配，忽略大小写。原名没有扩展名时要求唯一同名文件。跳过子目录和符号链接。 |
+| 指定替代文件 | `font_map` | 键为图纸中的字体名，保留原扩展名且不带路径。值为本地 TTF、OTF 或 TTC 文件，TTC 只使用第一个字体。 |
+| 同时使用 | 两者 | 显式映射优先。缺字时再检查目录同名文件、系统及其他候选。 |
+
+**可选示例**　图纸引用 `TestFont.ttf` 时，可用本地 `fonts/DejaVuSans.ttf` 替代。请先准备有权使用的文件，按实际图纸修改键与路径。映射值相对于工作目录解析，不会自动拼接 `font_dir`。没有这份字体时可跳过本例。
 
 ```python
-from dwg_docx import DrawingError, create_docx
+from pathlib import Path
+from dwg_docx import create_docx
 
-try:
-    result = create_docx("drawing.dwg", "report.docx")
-except DrawingError as exc:
-    print(exc.code, exc.source, exc.index, exc.details, str(exc))
-    raise
-else:
-    print(result.warnings, result.fonts)
+fonts = Path("fonts")
+result = create_docx(
+    "drawing.dwg",
+    "report.docx",
+    font_dir=fonts,
+    font_map={"TestFont.ttf": fonts / "DejaVuSans.ttf"},
+)
+print(result.fonts)
+print(result.warnings)
 ```
 
-单张 DWG 上限为 64 MiB，DOCX 文件、解压后各部件总量、按出现次数累计的内嵌 DWG 分别以 512 MiB 为限。DOCX 最多包含 10,000 个 ZIP 成员。这些限制用于控制资源消耗。详见 [错误码与处理建议](docs/diagnostics.md)。
+`result.fonts` 列出本次预览实际使用的字体文件名。`font-substitution` 表示发生替代。普通文字和尺寸标注均可逐字符选字。其他候选缺字时按需加载含 GB2312 的 6,763 个汉字及部分附加字符的精简字体。仍然缺字可能阻止生成。请核对 SHX、大字体、专业符号和固定行高模板，替代字体可能改变字宽。
+
+库不下载、安装或将字体文件写入文档，映射不修改原图。不存在的路径可能触发 `FileNotFoundError`。映射文件损坏时检查 `font-map-unreadable`。[完整选字规则](docs/rendering.md#fonts-zh) · [部署和版面](docs/writer.md#font-layout-zh)
+
+<a name="position"></a>
 
 ## 在已有报告中插入
+
+以下为独立示例。准备 `draft.docx`，确保正文第三个段落和第一张表第二行第一格的首段为空。三次调用各从模板创建一个新文档。省略 `target` 时追加到正文末尾。
 
 ```python
 from dwg_docx import insert_dwg, Paragraph, TableCell
 
-# 不提供 target 时，追加在正文末尾。
 insert_dwg("draft.docx", "drawing.dwg", "appended.docx")
 
-# 以下两例分别要求目标段落已存在且为空。
 insert_dwg("draft.docx", "drawing.dwg", "placed.docx", target=Paragraph(2))
 insert_dwg(
     "draft.docx", "drawing.dwg", "cell.docx",
@@ -116,13 +124,17 @@ insert_dwg(
 
 正文中的内嵌 CAD 对象如果涉及 `mc:AlternateContent` 兼容分支，或对象和形状无法唯一对应，库会抛出 `DocumentError`。不会猜测阅读器选择哪一支。普通链接对象仍会跳过。
 
+<a name="fit"></a>
+
 ## 编辑后调整尺寸
+
+准备含至少一张内嵌图纸的 `edited.docx`，也可复制上面的 `pair.docx` 用于练习。
 
 ```python
 from dwg_docx import fit_drawings
 
 change = fit_drawings(
-    "edited.docx", "fitted.docx", index=0,
+    "edited.docx", "resized.docx", index=0,
     max_width_pt=240, max_height_pt=135,
 )
 print(change.changed)
@@ -130,58 +142,91 @@ print(change.changed)
 
 省略 `index` 会检查全部匹配对象。该步骤在外部编辑保存后按需调用，只收小或保持外框。要恢复原框约束，请在编辑前记录宽高，并将它们作为上限传回。详见 [尺寸说明](docs/sizing.md)。
 
+`changed` 是实际调整的索引元组。无需调整时仍会输出副本。宽高上限默认 420 × 580 磅，须为大于 0 且不超过 1,584 的有限数。固定行高时应预留段落间距和边距。[固定行高与分页](docs/sizing.md#layout)
+
+<a name="errors"></a>
+
+<a name="使用前请了解"></a>
+
+## 异常与恢复
+
+### 预览损坏或提取中断
+
+`extract_dwgs` 可以单独取回完整的 DWG。若预览缺失、引用失效或没有通过格式检查，会发出标明图纸索引的 `PreviewWarning`。外部预览不会被访问。外部 DWG、不可读的 OLE 存储和存在歧义的对象仍会中止提取。插入和调整尺寸要求已有 CAD 对象的预览通过检查。
+
+提取前检查全部目标文件名。重名时不会写入任何图纸。中途写入失败时保留已完成的文件，异常类型沿用 Python 的文件系统错误。可按下例获取本次进度。
+
+以下示例使用第一节生成的 `pair.docx`。换用其他文件时请使用新的输出目录。
+
+```python
+from dwg_docx import extract_dwgs
+
+try:
+    files = extract_dwgs("pair.docx", "recovered-copy")
+except OSError as exc:
+    if hasattr(exc, "failed_index"):
+        print(exc.completed_paths)
+        print(exc.failed_index, exc.failed_path)
+    raise
+```
+
+批量提取中断后请换用新目录。读取输入或创建目录失败时，异常上可能没有逐文件进度。
+
+### 诊断输入与渲染失败
+
+用 `code` 判断错误类型，`source` 和 `index` 在可定位时提供输入路径和文档中的图纸序号。缺字错误的 `details` 可包含文字图元句柄和 Unicode 码位。
+
+```python
+from dwg_docx import DrawingError, create_docx
+
+try:
+    result = create_docx("drawing.dwg", "checked.docx")
+except DrawingError as exc:
+    print(exc.code, exc.source, exc.index, exc.details, str(exc))
+    raise
+else:
+    print(result.warnings, result.fonts)
+```
+
+单张 DWG 上限为 64 MiB，DOCX 文件、解压后各部件总量、按出现次数累计的内嵌 DWG 分别以 512 MiB 为限。DOCX 最多包含 10,000 个 ZIP 成员。这些限制用于控制资源消耗。详见 [错误码与处理建议](docs/diagnostics.md)。
+
+`result.warnings` 是返回的诊断记录。生成时的亚像素标注和提取时的不可用预览还可能触发 Python 的 `PreviewWarning`。请按调用场景分别处理。输出冲突会抛出 `FileExistsError`，非法尺寸上限会抛出 `ValueError`。[严格检查标注](docs/rendering.md#tiny-dimensions) · [兼容范围](docs/compatibility.md) · [已知问题](docs/known-issues.md)
+
 ## 从本地安装包运行
 
-若已取得经过核对的本地 wheel，可在 Windows x64、CPython 3.12 的 PowerShell 中新建独立环境。以下命令从当前目录读取项目 wheel，从 PyPI 安装其运行依赖。
+在新的 CPython 3.12 虚拟环境中，按平台选择一个安装命令。以下命令仍可能从配置的包源下载依赖。[完全离线安装](docs/writer.md#简体中文)
+
+Windows x64
 
 ```powershell
-python -m venv .venv
-$py = '.\.venv\Scripts\python.exe'
-& $py -m pip install --index-url https://pypi.org/simple/ .\dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
-& $py -m pip check
-& $py -I -c "import dwg_docx; print(dwg_docx.__file__)"
+python -m pip install ./dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
 ```
 
-如果使用源码发行包，请先配置 Rust、Cargo 及本机链接工具。再在新环境中运行下面的安装命令。
+Linux x86-64
 
-```powershell
-& $py -m pip install --index-url https://pypi.org/simple/ .\dwg_docx-0.2.0.tar.gz
+```sh
+python -m pip install ./dwg_docx-0.2.0-cp312-abi3-manylinux_2_28_x86_64.whl
 ```
-
-分发名为 `dwg-docx`，Python 导入名为 `dwg_docx`。wheel 文件名中的 `abi3` 不扩大本版本的 Python 支持范围。详见[兼容说明](docs/compatibility.md)。
 
 ## 从源码运行
 
-进入本项目根目录，在 PowerShell 中执行。移动工程后重新创建本地环境，避免沿用旧位置的虚拟环境。
+源码包需要 Rust、Cargo 和本机链接工具。以下命令适用于已下载的源码发行包。开发环境安装与测试方法见[贡献指南](CONTRIBUTING.md)。
 
-```powershell
-.\scripts\setup.ps1 -Online
-.\.venv\Scripts\python.exe -I -m unittest discover -s tests -v
+```console
+python -m pip install ./dwg_docx-0.2.0.tar.gz
 ```
 
-`-Online` 使用本地配置的 Python 包源。可用 `-Python` 指定 CPython 3.12 的完整可执行文件路径。已核对固定版本的 [PyPI 来源及许可](docs/dependencies.md)。项目源码包不附带离线依赖。
+## 运行示例脚本
 
-没有图纸时，可以在空目录中生成自制的四孔板样图。以下命令在项目根目录运行，示例文件名应当尚未被占用。
+已安装对应版本的库后，在含 `examples` 和 `drawing.dwg` 的源码目录执行。最后一条命令仅在发现需要单独核对的极小标注时写出 PNG，普通四孔板不会生成该文件。
 
-```powershell
-$py = '.\.venv\Scripts\python.exe'
-& $py examples/make_sample.py demo.dwg
-& $py examples/create_docx.py demo.dwg demo.docx
-& $py examples/insert_dwg.py demo.docx demo.dwg pair.docx
-& $py examples/extract_dwg.py pair.docx recovered
-& $py examples/fit_drawing.py pair.docx fitted.docx --width 180 --index 1
+```console
+python examples/create_docx.py drawing.dwg demo.docx
+python examples/insert_dwg.py demo.docx drawing.dwg demo-pair.docx
+python examples/extract_dwg.py demo-pair.docx demo-recovered
+python examples/fit_drawing.py demo-pair.docx demo-fit.docx --width 180 --index 1
+python -I examples/review_dimensions.py drawing.dwg check.png
 ```
-
-下图取自示例生成的 `demo.docx`。四孔板由 [make_sample.py](examples/make_sample.py) 绘制。文档同时保存供查看的 PNG 和可取回的 DWG。
-
-![自制四孔板在 DOCX 中的实际预览](docs/four-holes.png)
-
-## 使用前请了解
-
-- 实测输入为 AC1027、AC1032 两代 DWG，绘制模型空间。DOCX 处理范围为常规正文及其表格中的内嵌 AutoCAD.Drawing 对象。详见 [兼容范围](docs/compatibility.md)。
-- 读取 `InsertResult.warnings`。替代字体、图案填充和极短虚线会影响可读性。可给创建或插入函数传 `font_dir`。缺字或无法可靠绘制可能引发 `PreviewError`。
-- 预览用于报告展示，重要标注和工程尺寸请对照原图。改变编辑窗口后，显示框可能变化，密集文字可能变小。`fit_drawings` 约束文档中写入的尺寸，Word 排版时的读数可能略有差异。版面紧张时请留余量并复核最终页面。
-- 输出文件必须使用新路径，DOCX 的父目录须已存在。库处理错误继承 `DrawingError`，非法尺寸上限触发 `ValueError`，文件系统错误保留其 Python 类型。处理前请确保文件来源可信。
 
 ## 许可与商业使用
 
