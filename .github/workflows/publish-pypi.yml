@@ -132,9 +132,9 @@ jobs:
           cd dist
           test "$(find . -type f | wc -l)" -eq 3
           sha256sum --check --strict - <<'SUMS'
-          c992d8980d93abf1f541074007e4f3bef3c8bdb69af8627d89997c5549314c8e  dwg_docx-0.2.0-cp312-abi3-manylinux_2_28_x86_64.whl
-          120ca623e4f68680687222ee9b101069bb8efc0bd612b487c9ad9e487ef345c6  dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
-          0a672f2f280704de32eef63f0c99efd4600586cb1af5536f9410699ffa73214a  dwg_docx-0.2.0.tar.gz
+          da967f4265fda64f8b7e9d98b0749ccaf029dd015f295442aaf102dc6149b5ce  dwg_docx-0.2.0-cp312-abi3-manylinux_2_28_x86_64.whl
+          6100cac196e445f421a8be52928b113b9a6f232166bd4214b5fc3bb96cae0301  dwg_docx-0.2.0-cp312-abi3-win_amd64.whl
+          f14e3347b1cebc50496e87f3afadb04f9dc5774b8df3f47f8479eabff79a4acf  dwg_docx-0.2.0.tar.gz
           SUMS
 
       - name: Publish verified distributions with PyPI Trusted Publishing
