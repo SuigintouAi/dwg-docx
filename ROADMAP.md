@@ -2,23 +2,61 @@
 
 [Home · 首页](README.md) · [API · 接口](docs/api.md) · [Design decisions · 设计决策](docs/decisions.md) · [Development history · 开发历程](#history)
 
-## Why I started · 我为什么做这个库
+[English](#english) · [简体中文](#简体中文) · [Compatibility / 兼容范围](docs/compatibility.md) · [Known issues / 已知问题](docs/known-issues.md)
 
-I got tired of inserting CAD objects into inspection reports one page at a time. Sometimes I'd finish a drawing only to get an error when I tried to save it. I wanted to finish the drawings first, put them in the report, and know that whoever picked it up later could get them back.
+## English
 
-以前写检测报告，一页一页地插 CAD 对象，真把我折腾得够呛。有时候图都画好了，结果一报错，没保存上。我就想，能不能先把图画完，再放进报告里？以后谁接手，谁就能从这份报告里把原图拿回去。
+### Current support
 
-I still come back to three questions. **Is it easy to put the drawing in? Can the reader make out the dimensions? Can the next person get the DWG back?**
+Version 0.2.0 supports creating DOCX files, inserting DWGs, listing and extracting embedded drawings, and fitting display boxes on Windows x64 and Linux x86-64. See [installation requirements](docs/writer.md#english).
 
-到现在，我最在意的还是这三件事。**图好不好放进去？读报告的人看不看得清标注？接手的人拿不拿得回原图？**
+### Validation priorities
 
-## Current status · 现在能做什么
+- Verify installation and all five operations across Windows versions, Linux distributions and dependency combinations.
+- Compare unedited DWGs byte for byte and check unrelated objects, competing output paths and interrupted writes.
+- Review dimensions, tolerances, text, hatches, splines and nested blocks. Report successful results, warnings and failures separately.
+- Check embedded objects across systems and assess the effects of font substitution on fixed-height rows and page breaks.
 
-**0.2.0 · Windows x64 · Linux x86-64 · CPython 3.12** · [Installation · 安装](README.md#install) · [Tested scope · 验证范围](docs/compatibility.md)
+### Scope
 
-All five operations run without Word or AutoCAD. For the preview, start with model space in an AC1027 or AC1032 DWG. The library works with embedded drawings in the body and tables of a conventional Transitional DOCX. Editing an object by double-clicking it still needs desktop software that can open it.
+Font preflight and a command-line interface have no scheduled release. DXF conversion, embedding other CAD object types, general drawing queries and desktop automation are outside the current plan.
 
-五个操作都不需要安装 Word 或 AutoCAD。生成预览时，使用 AC1027 或 AC1032 格式 DWG 的模型空间。文档处理范围是常规 Transitional DOCX 的正文和表格中的内嵌对象。要在文档里双击编辑图纸，仍需能打开该对象的桌面软件。
+For compatibility reports, include your operating system, Python version, affected function, minimal reproduction steps and sanitized warnings. Keep business drawings, reports and private fonts out of public issues. [Contributing](CONTRIBUTING.md)
+
+### Version 1.0 and compatibility
+
+The criteria include independent installation, reproducible examples, predictable APIs and errors, and resolution of serious issues affecting drawing integrity, unrelated objects and critical labels. Tested configurations and known limitations should be clear in the public documentation.
+
+After 1.0, backward compatibility takes priority. Necessary breaking changes should normally include advance notice, migration examples and a transition period. Urgent fixes for risks such as data loss may require faster changes, with impact and upgrade steps in the release notes.
+
+## 简体中文
+
+### 当前支持范围
+
+0.2.0 支持在 Windows x64 和 Linux x86-64 上新建 DOCX、插入 DWG、枚举及提取内嵌图纸、调整图纸显示尺寸。系统与依赖要求见[安装指南](docs/writer.md#简体中文)。
+
+### 后续验证重点
+
+| 方向 | 验证内容 | 对使用者的影响 |
+| --- | --- | --- |
+| 安装与运行 | 在不同 Windows 版本、Linux 发行版和依赖组合中验证安装及五个接口 | 部署或升级前，可据实测范围选择环境 |
+| 文档完整性 | 逐字节比对未经编辑的 DWG，检查非目标对象、并发输出冲突和写入中断 | 批量处理时能确认哪些文件已写入，哪些需要重试 |
+| 预览准确性 | 比对尺寸读数、公差符号、文字、填充、样条和嵌套块，分别记录成功、警告与失败 | 可判断哪些图形需要复核，以及缺字是否会阻止生成 |
+| 跨系统兼容性 | 检查两端生成的 OLE 对象、缺少系统字体时的替代效果、固定行高和分页 | 迁移运行环境后，可评估显示尺寸和版面变化 |
+
+### 功能边界
+
+当前版本不提供独立字体预检接口或命令行工具，两项功能均未排期。DXF 转换、其他 CAD 对象嵌入、通用图纸信息查询和桌面应用自动化不在当前计划内。
+
+如需反馈兼容性问题，请提供系统与 Python 版本、使用的接口、最小复现步骤和脱敏后的警告。请勿上传业务图纸、报告或私有字体。[反馈指南](CONTRIBUTING.md)
+
+### 1.0 发布条件与兼容性
+
+1.0 的评估依据包括独立安装与示例复现、公开接口和错误处理的稳定性，以及影响图纸完整性、非目标对象和关键标注的严重问题是否已解决。已验证的范围和已知限制应能从公开文档查到。
+
+1.0 之后优先保持向后兼容。必要的不兼容变更原则上提前公告，并提供迁移示例和过渡期。涉及数据丢失等紧急风险时，发布说明将列明影响和升级步骤。
+
+### Operations in 0.2.0 · 当前接口
 
 | Python | What you can do | 能做什么 |
 | --- | --- | --- |
@@ -28,71 +66,13 @@ All five operations run without Word or AutoCAD. For the preview, start with mod
 | [`extract_dwgs`](docs/api.md#extract_dwgs) | Save the embedded DWGs to new files | 将内嵌 DWG 提取为新文件 |
 | [`fit_drawings`](docs/api.md#fit_drawings) | Shrink oversized display boxes after editing | 编辑后缩小过大的图纸显示框 |
 
-> **What comes next?** Keep the [Windows and Linux wheels](docs/writer.md) working across clean installs. A separate font check and a command-line tool have no scheduled date.
->
-> **接下来。** 继续验证 [Windows 和 Linux 版](docs/writer.md)在不同环境中的安装与稳定性。独立字体预检和命令行工具还没有确定日期。
-
-## Stability · 稳定性
-
-**Can I get the same drawing back?** Test clean installs across Windows, Python and dependency versions. For each combination, run all five operations. Compare unedited DWGs byte for byte and check the original report and unrelated objects. Test what happens when two jobs choose the same output name or a write stops halfway.
-
-**取回来的还是原来那张图吗？** 在不同 Windows、Python 和依赖版本组合下，从全新环境安装，复验五个操作。未经编辑的 DWG 要能逐字节取回，原报告和非目标对象要保持完整。还要检查两个任务同时写同一路径、写到一半中断时，哪些文件留了下来，调用方得到了什么提示。
-
-**Can I trust the preview?** A DWG can survive intact even when a tolerance sign is hard to read. Compare dimensions, Chinese text, leaders, complex hatches and nested blocks with reference drawings. Keep separate counts of completed reports, warnings and refusals for the original and independent samples.
-
-**预览里的数值看得清吗？** 原图能完整取回，预览里的公差符号仍可能挤在一起。要对着原图看尺寸、中文、引线、复杂填充和嵌套块。原有图纸和独立来源图纸分组复验，分别记录成功数量、警告和拒绝生成的原因。
-
-## Compatibility · 兼容性
-
-**Can a Linux server generate the report overnight?** Yes. Now I want to keep that workflow reliable as the server image and fonts change. I check three things.
-
-**能不能让 Linux 服务器在夜里把报告生成好？** 现在可以了。我还想确保换了服务器镜像和字体，第二天早上依然能拿到可用的报告。每次准备新版本时，分三方面验证。
-
-| Step · 步骤 | What to verify | 怎么验证 |
-| --- | --- | --- |
-| 1. Installation · 安装 | Identify Windows dependencies at install time and at runtime. Test listing, extraction, resizing, creation and insertion separately. | 梳理安装和运行时对 Windows 的依赖。枚举、提取、尺寸适配、新建和插入逐项验证，分别说明支持范围。 |
-| 2. [OLE storage · OLE 存储](docs/ole-format.md) | Check the shared Rust writer with an independent reader, then open, edit, save, reopen and extract on Windows. | 用独立工具核对共用写入器生成的存储和原图，再到 Windows 上验证打开、编辑、保存、重开和回提。 |
-| 3. [Fonts · 字体](docs/decisions.md#font-check) | Test a minimal server installation, a user font folder and concurrent jobs with different font settings. Check the symbols that affect a reading first. | 测试系统字体很少、用户指定字体目录、多个任务同时使用不同字体配置的场景。先核对影响读数的符号。 |
-
-## Future possibilities · 以后还想试试
-
-A command-line tool might help people who run batches from scripts. If there's demand, it should call the same Python functions and report the same warnings. I'd measure startup time per drawing and throughput for a batch before changing how jobs run.
-
-如果你平时用脚本批量出报告，命令行工具（CLI）可能会方便些。真有这个需要，就复用现有 Python 接口和警告。批处理要不要优化，也先分别量一下单张图的启动时间和一批图的处理速度。
-
-For now the focus stays on DWG objects in DOCX. DXF, other CAD object types, general drawing queries and desktop automation are outside this plan. If you have a use case, [tell me what you're trying to do](CONTRIBUTING.md). Please keep work drawings, reports and private fonts off public issues.
-
-这阶段还是专心做好 DOCX 里的 DWG 对象。DXF、其他 CAD 对象、通用图纸信息查询和桌面自动化暂时放一放。如果你碰到了实际问题，欢迎[说说你的使用场景](CONTRIBUTING.md)。公开留言里请勿附上业务图纸、报告或私有字体。
-
-## Road to 1.0 · 走向 1.0
-
-I'll consider 1.0 when someone can install the library and run the examples on a supported system without my help, and when the following checks hold up across upgrades.
-
-等到使用者在支持的环境里能自己装好、跑通示例，而且升级后下面几件事也经得住复验，我再考虑发布 1.0。
-
-- Public calls, return values and error handling are predictable.
-
-  公开接口、返回值和错误处理稳定，调用方能据此编写自动化流程。
-- Serious issues affecting drawings, unrelated objects or critical annotations have been resolved within the supported scope.
-
-  在支持范围内，影响原图、非目标对象或关键标注的严重问题已经解决。
-- [Known limitations](docs/known-issues.md) are documented. Users can tell when to check a preview and when the library will refuse to write a report.
-
-  [已知限制](docs/known-issues.md)写清楚了。用户知道什么时候要复核预览，什么时候库会拒绝输出。
-
-## Maintenance · 长期维护
-
-A reporting script may stay in use for years. After 1.0, I'll prioritize backward compatibility. If a breaking change becomes necessary, I'll aim to give advance notice, show how to migrate and leave time to switch. If a risk such as data loss calls for quicker action, I'll explain the exception and the upgrade steps.
-
-一套出报告的脚本，写好了可能一用就是好多年。到了 1.0 以后，我会优先保持向后兼容。确实需要做不兼容的改动时，我会尽量提前说明影响，给出迁移示例，留出过渡时间。遇到可能损坏数据等需要尽快处理的情况，也会说明为什么要破例、使用者该怎么升级。
-
 <a name="history"></a>
 
 ## Development history · 开发历程
 
-I use labels like **P10.2** to find my way back to an experiment and its test results. **P13.0** is the working label for the stability and compatibility discussion above. For installable versions such as **0.1.0**, see the [changelog](CHANGELOG.md). Each result below belongs to the build and environment tested at the time.
+P labels identify development stages. For installable versions, see the [changelog](CHANGELOG.md). Each result applies to the build and environment tested at that time.
 
-我给每段开发工作编了个号，比如 **P10.2**，方便回头找当时改了什么、怎么验的。**P13.0** 是这次讨论稳定性和兼容性用的编号。要找 **0.1.0** 这样的安装版本，或追溯更早的实验，可以看[变更记录](CHANGELOG.md)。下面的数字只对应当时测试的包和环境。
+P 编号用于追溯开发阶段。可安装的版本见[变更记录](CHANGELOG.md)。以下结果仅对应当时验证的构建和环境。
 
 ### P8 · A standalone library · 独立开发起点
 

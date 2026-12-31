@@ -1,6 +1,6 @@
 # How the library works · 库的工作方式
 
-[English](#english) · [简体中文](#简体中文)
+[English](#english) · [简体中文](#简体中文) · [Public API / 公开接口](api.md) · [Troubleshooting / 排查错误](diagnostics.md)
 
 ## English
 
@@ -12,9 +12,13 @@
 
 Reading and extraction do not start desktop applications. Fitting only adjusts the target display box. A fit that changes nothing produces a byte-identical copy. See [output errors](diagnostics.md) for partial extraction and cleanup failures.
 
+### Module boundaries
+
+The public names and immutable results live in `api`, `models` and `errors`. The document layer handles insertion, extraction and fitting. The package layer controls XML, ZIP and output. Only creation and insertion load the native writer and rendering worker. The runtime has no dependency on example scripts, acceptance tools or desktop automation.
+
 ## 简体中文
 
-## 从 DWG 到文档
+### 从 DWG 到文档
 
 1. `_limits.py` 在打开文件后核对大小并限定读取长度。读取过程中检测到大小变化会中止。`insert.py` 检查输出目标和目标段落。新文档使用 `_template.py` 在内存构造最小 A4 包。
 2. `_writer.py` 在预览前确定本次[写入器](writer.md)。`render.preview` 接收同一份 DWG 字节。独立 Python 解释器在单独的临时目录运行。父进程核对 PNG 哈希、画布尺寸和渲染结果。

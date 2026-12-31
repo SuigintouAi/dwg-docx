@@ -1,5 +1,9 @@
 # How the evidence was collected · 实验索引与证据强度
 
+**Historical scope · 早期记录**　The table covers early experiments through P10. See [current compatibility](compatibility.md) and [later development](../CHANGELOG.md#development).
+
+表格记录截至 P10 的早期实验。当前系统与验证条件见[兼容范围](compatibility.md)，后续修改与复验见[开发记录](../CHANGELOG.md#development)。
+
 ## English overview
 
 An object visible during editing may disappear after saving. The key check was to close the report, reopen it and recover the intended change from the DWG. The experiments below trace this work in Chinese. The [bilingual development notes](../CHANGELOG.md#development) give the release context.

@@ -4,9 +4,11 @@
 
 The current runtime and bundled font are described below. The Python library is MIT licensed. Keep the separate [font license](../FONT-LICENSE.txt) and [Rust dependency notices](../writer/THIRD_PARTY.txt) with the files they cover. The historical Windows review and its tool versions are documented separately in Chinese. pywin32 is no longer a runtime dependency.
 
-## 核对范围
+### Distribution scope · 分发范围
 
-P11.0 针对 Windows x64、CPython 3.12 核对公开发行文件。表中链接指向固定版本的 PyPI 页面。版本以 [pyproject.toml](../pyproject.toml)、[运行及测试清单](../requirements/baseline.txt) 和 [开发清单](../requirements/dev.txt) 为准。
+Use [pyproject.toml](../pyproject.toml) for the current Python requirements. The extension uses cfb and PyO3. Rust, Cargo, a linker and maturin are build tools. The independent Windows comparison tool is the only remaining use of pywin32. Check bundled notices and the actual wheels when redistributing offline dependencies.
+
+以 [pyproject.toml](../pyproject.toml) 为当前运行依赖依据。Rust、Cargo、链接工具与 maturin 属于构建工具。Windows 原生对照工具单独使用 pywin32。分发离线依赖时需另行核对实际文件与第三方声明。
 
 ## 随包字体 · Bundled font
 
@@ -50,6 +52,8 @@ Windows and Linux share six direct Python dependencies. olefile reads compound f
 | 构建和风格检查 | maturin 1.10.2、Ruff 0.15.16。Rust 编译器和链接器仅在从源码构建时使用 |
 
 ## 首发 0.1.0 的核对方法和边界
+
+P11.0 针对 Windows x64、CPython 3.12 核对公开发行文件。表中链接指向固定版本的 PyPI 页面。版本以 [pyproject.toml](../pyproject.toml)、[运行及测试清单](../requirements/baseline.txt) 和 [开发清单](../requirements/dev.txt) 为准。
 
 1. 从 [PyPI JSON API](https://docs.pypi.org/api/json/) 查询每个固定版本，按解释器和平台标签选择未撤回的 wheel。逐文件核对下载地址、长度和 SHA-256，检查 RECORD、METADATA、许可证及随附声明。全部 20 个版本都有可用的公开文件。另在全新环境从 PyPI 直接安装 17 项运行和测试依赖，核对实际下载报告。
 2. 安装项目时，运行依赖由项目元数据声明。测试还需额外两项。完整固定环境见 [baseline.txt](../requirements/baseline.txt)。不要把本地重新打包的安装缓存当作上游原始发行物。

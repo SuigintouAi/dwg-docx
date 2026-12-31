@@ -1,6 +1,6 @@
 # How a DWG is stored in a DOCX · 一个 CAD 对象如何存进 DOCX
 
-[English](#english) · [简体中文](#简体中文)
+[English](#english) · [简体中文](#简体中文) · [API](api.md) · [Compatibility / 兼容范围](compatibility.md)
 
 ## English
 
@@ -35,4 +35,8 @@ Word 正文中的 `w:object` 同时包含一个 VML 形状和一个 `o:OLEObject
 - 未编辑时，以流中的 DWG 与源文件逐字节相等为准。另验预览、关系、尺寸和已有对象。
 - 普通 Word 重存可能改变复合文件根目录时间戳。历史 113 份样本在普通重存后只有该时间字段变化，三条流相同。
 - 修改图纸后应核验预期新增图元、原有选定属性、预览更新和保存后重开。修改后的图纸哈希自然会变化。
-- 读取现有对象不应激活桌面应用。不要直接调用原始 OLE 虚表关闭对象。此前实验出现过原生崩溃。
+### Historical desktop experiment · 历史桌面实验
+
+An early attempt to close objects through the raw OLE virtual table crashed a desktop process. The library reads stored data without activating objects.
+
+早期试验曾因直接调用 OLE 虚表关闭对象而导致桌面进程崩溃。运行库直接读取存储数据，不激活桌面应用。
