@@ -2,19 +2,18 @@
 
 [Unreleased · 未发布](#unreleased) · [0.2.0](#release-020) · [0.1.0](#release-010) · [Development notes · 开发记录](#development) · [Early experiments · 早期试验](#experiments)
 
-I started with a question. Could I put a DWG into a report, let someone edit it and get their changes back out of that same file? Three checks shaped the library. Close the report and reopen it. Extract the drawing and find the edit. Finally, try creating the report on a machine with neither Word nor AutoCAD installed.
+Release entries describe user-visible changes. Dated development notes document causes, fixes and tests for specific builds. Internal phase numbers identify experiments. Results for repeated tests of the same drawings are counted separately.
 
-这个库起于一个很实际的问题。报告里有一张工程图，能否只给一份 DWG，就在 Word 中看到图形，交给同事修改以后，还能从文档中取回修改过的图纸？
-
-这条路上有三次决定性的检查。第一次把 Word 关掉再打开，发现刚才在 CAD 中看到的内容没有留下。第二次从文档中重新取出 DWG，终于读到了刚画的标记。第三次把生成程序送进一台没有安装 Word 或 AutoCAD 的电脑，检验它能否独立完成工作。
-
-Release entries cover changes that affect users. The dated notes below explain how the work was tested. Phase labels such as P10.2 identify experiments and development builds. Each result applies to the build and environment described. Deprecations and removals will have separate entries when applicable.
-
-先看版本变化，再按日期倒序追溯问题和验证过程。P10.2 这样的编号用于查找当时的实验或开发包。不同阶段的测试数字分开看，同一批图纸重复验证不累计。涉及弃用（Deprecated）或移除（Removed）时，单独记录受影响的接口和迁移办法。
+版本记录说明对使用者的影响。开发记录按日期保留问题现象、定位依据、处理方式和复验结果。P 编号仅用于追溯实验或开发构建，同一批样本重复测试不累计。
 
 <a name="unreleased"></a>
 
 ## Unreleased · 未发布
+
+### Changed · 变更
+
+- The English and Chinese guides now share a five-operation example and document local fonts, return fields, insertion constraints and recovery after partial writes. The optional font example is separate from the main API sequence. No runtime behavior changed.
+- 中英文指南统一五个操作的示例，补充字体配置、返回字段、插入条件和部分写入后的恢复方式。API 连续示例不再要求自备字体。运行行为保持不变。
 
 <a name="release-020"></a>
 
@@ -26,7 +25,7 @@ Release entries cover changes that affect users. The dated notes below explain h
 
 ### English
 
-A report can now start on a headless Linux server and travel to a Windows desktop for editing. The five Python operations keep their existing call patterns. Use CPython 3.12 and install the [wheel for your platform](docs/writer.md). Source builds need Rust. See [compatibility](docs/compatibility.md) for the desktop and offline test scopes.
+Version 0.2.0 adds headless Linux support. All five public functions retain their 0.1.0 calling conventions. Use CPython 3.12 and a matching [platform wheel](docs/writer.md). Source builds require Rust. See [tested configurations](docs/compatibility.md).
 
 **Template check** · In Word, a complete picture in a short fixed row could overlap the next row. Allow room for paragraph layout, fit the specific drawing and recheck the page break. [Reproduction and example](docs/sizing.md#layout)
 
@@ -84,9 +83,9 @@ A report can now start on a headless Linux server and travel to a Windows deskto
 
 ### 简体中文
 
-现在可以用无桌面的 Linux 服务器生成报告，再交给 Windows 电脑上的同事编辑。五个 Python 操作沿用原来的调用方式。请使用 CPython 3.12 和[对应系统的 wheel](docs/writer.md)。从源码构建需要 Rust。离线测试与桌面实测范围见[兼容说明](docs/compatibility.md)。
+0.2.0 新增无桌面 Linux 支持，沿用 0.1.0 的五个公开接口及原有调用方式。请使用 CPython 3.12 和[对应平台的 wheel](docs/writer.md)。从源码构建需要 Rust。[验证范围](docs/compatibility.md)
 
-**模板核对** · Word 中的图片看着完整，固定行高不足时却会压到下一行。请预留段落排版空间，适配指定图纸后重新检查分页。[实测条件和示例](docs/sizing.md#layout)
+**模板兼容性**　固定行高不足时，图纸可能遮挡下一行文字。请预留段落排版空间，适配后重新检查分页。[实测条件和示例](docs/sizing.md#layout)
 
 #### 新增
 
@@ -142,9 +141,9 @@ A report can now start on a headless Linux server and travel to a Windows deskto
 
 ### Why the checksums differ · 为什么同名文件的校验值不同
 
-The [GitHub release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0) keeps the original tag and three attachments. For [PyPI](https://pypi.org/project/dwg-docx/0.2.0/#files), we reorganized the English and Chinese instructions before the first upload. The wheels have updated descriptions and file records. The source archive also contains the revised guides. The library code, compiled extensions, dependencies and licenses are unchanged. Use the hashes from the site you downloaded from.
+The original [GitHub release](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0) keeps its tag and three attachments. The [PyPI](https://pypi.org/project/dwg-docx/) build uses revised Markdown, package descriptions and file records. The runtime code, compiled extensions, dependencies and licenses are unchanged. Verify checksums at the download source.
 
-[GitHub](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0) 保留原标签和三个原始附件。首次上传 [PyPI](https://pypi.org/project/dwg-docx/0.2.0/#files) 前，我们把中英文说明分开排版，方便读者用一种语言从头读到尾。两个 wheel 更新了项目介绍和文件校验记录，源码包还收录了修订后的指南。库代码、编译好的扩展、依赖和许可均未改动。请在下载文件的网站核对 SHA-256。
+[GitHub](https://github.com/SuigintouAi/dwg-docx/releases/tag/v0.2.0) 保留原标签和三个原始附件。[PyPI](https://pypi.org/project/dwg-docx/) 构建使用修订后的文档、项目介绍与文件校验记录。库代码、编译扩展、依赖及许可保持不变。请按实际下载渠道核对 SHA-256。
 
 <a name="release-010"></a>
 

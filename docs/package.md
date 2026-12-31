@@ -4,11 +4,11 @@
 
 [English guide](https://github.com/SuigintouAi/dwg-docx/blob/main/README.en.md) · [中文使用指南](https://github.com/SuigintouAi/dwg-docx/blob/main/README.zh-CN.md) · [GitHub](https://github.com/SuigintouAi/dwg-docx)
 
-把 DWG 插进报告，打开就能看图，需要修改时还能取回原图。**本页下半部分有完整的中文说明和示例。**
+Embed, preview and extract DWG drawings in DOCX files with Python. [English](#english) · [简体中文](#简体中文)
 
 ## English
 
-Put a DWG in a DOCX report as an embedded AutoCAD object. Readers see a PNG preview. When someone needs to edit the drawing, they can extract the original DWG from the same file.
+Create DOCX files with embedded AutoCAD OLE drawings and PNG previews. Add drawings to existing documents, inspect or extract them, and resize their display boxes.
 
 ### Install
 
@@ -21,7 +21,7 @@ python -m pip check
 
 The wheels include the Rust writer. You can generate reports on a headless server without Word, AutoCAD, pywin32 or a compiler. Double-click editing in a report requires desktop software that can activate the object.
 
-### Put a drawing in a report and get it back
+### Five operations with one drawing
 
 Place a trusted `drawing.dwg` in your working directory. This example creates a report, inserts the same drawing again, lists both objects and limits the second one to 180 points wide. The final line checks that both recovered files match the original byte for byte. Review the warnings and choose new output names and a fresh extraction folder each time.
 
@@ -43,17 +43,25 @@ first, second = extract_dwgs("fitted.docx", "recovered")
 assert first.read_bytes() == second.read_bytes() == source.read_bytes()
 ```
 
-### Before you send the report
+### Fonts and return values
+
+`create_docx` and `insert_dwg` return an `InsertResult`. Pass `font_dir` to match files in a local directory or `font_map` to map a source name to a trusted TTF, OTF or TTC. Explicit mappings take priority. Missing characters can use local alternatives and a limited Simplified Chinese subset. Check `fonts` and `warnings` for actual selections and substitutions. Exact SHX metrics and universal coverage are outside the tested scope. [Font configuration](https://github.com/SuigintouAi/dwg-docx/blob/main/README.en.md)
+
+`list_drawings` returns drawing objects with DWG bytes and available previews. `extract_dwgs` returns output paths. `fit_drawings` returns the new document path and changed indexes in a `FitResult`. [API reference](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/api.md)
+
+### Checks before sharing
 
 - **Review the actual DWG.** Recipients get the entire drawing, including layers and file properties invisible in the preview. Clean a copy before embedding it. [Sharing checklist](https://github.com/SuigintouAi/dwg-docx/blob/main/SECURITY.md)
-- **Check the preview.** Compare dimensions, tolerances and symbols with the original. Set `font_map` for a named font or `font_dir` for a folder of licensed local fonts. The small Chinese fallback loads on demand. It cannot cover every writing system or reproduce every SHX font. [Preview limits](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/rendering.md)
-- **Check the layout.** Substituted fonts can change the initial height. Leave room for paragraph spacing in fixed-height rows and check the next row and page after editing. `fit_drawings` can shrink a display box or leave it unchanged. [Layout examples](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/sizing.md)
+
+- **Dimensions and layout.** Compare labels and tolerances with the DWG. Substitution can change preview height. Reserve space in fixed rows and check page breaks. [Layout](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/sizing.md)
 
 ### Supported inputs and errors
 
 Use model space in AC1027 or AC1032 drawings. The library handles inline AutoCAD.Drawing objects in ordinary body paragraphs and tables in Transitional DOCX files. Indexes start at zero. A specific insertion target must be an existing empty paragraph.
 
-Existing outputs are never overwritten. For library errors, inspect `DrawingError.code`. File system errors retain their Python exception types. If extraction fails partway through, completed files remain in place. [API reference](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/api.md) · [Known issues](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/known-issues.md)
+Paragraph properties are allowed. A run or bookmark can prevent insertion even in a blank-looking paragraph. Use the first cell of a merge. If listing fails on an unusable preview, extraction may still recover an intact DWG with a `PreviewWarning`.
+
+Existing files are protected. Inspect `DrawingError.code` for library failures. File system errors retain their native types. During partial extraction, check `completed_paths` and `failed_index` when present before retrying. [Diagnostics](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/diagnostics.md) · [Limitations](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/known-issues.md)
 
 ### Offline installation
 
@@ -85,7 +93,7 @@ Special thanks to [ezdwg](https://github.com/monozukuri-ai/ezdwg) for making DWG
 
 ## 简体中文
 
-一份报告里，读报告的人可以直接看图，接手修改的人也能把 DWG 原图取出来。库会把图纸作为 AutoCAD OLE 对象嵌入 DOCX，同时生成一张 PNG 预览。
+将 DWG 作为 AutoCAD OLE 对象嵌入 DOCX，自动生成 PNG 预览。支持向已有文档插入图纸、枚举和提取内嵌图纸、调整显示尺寸。
 
 ### 安装
 
@@ -98,7 +106,7 @@ python -m pip check
 
 wheel 已内置 Rust 写入器。生成报告无需安装 Word、AutoCAD、pywin32 或编译器，没有桌面的服务器也能用。要在报告里双击编辑图纸，电脑上仍需装有能打开该对象的桌面软件。
 
-### 试着插一张图，再把原图取回来
+### 五个操作的完整示例
 
 在当前目录放一份可信的 `drawing.dwg`。下面先新建报告，再追加同一张图，列出两个对象，把第二张的显示宽度限制在 180 磅以内。最后一行会逐字节检查取回的两份图纸是否都与原图一致。再次运行时，请换用新的输出文件名和提取目录。
 
@@ -120,17 +128,25 @@ first, second = extract_dwgs("fitted.docx", "recovered")
 assert first.read_bytes() == second.read_bytes() == source.read_bytes()
 ```
 
-### 交报告前，建议看这三处
+### 字体配置与返回值
 
-- **看原图。** 收件人可以取回完整 DWG，预览里看不到的图层和文件属性可能还在。先在副本里清理不便公开的内容，再插入报告。[交付前检查](https://github.com/SuigintouAi/dwg-docx/blob/main/SECURITY.md)
-- **看标注。** 留意返回的警告，对照原图检查尺寸、公差和符号。可以用 `font_map` 指定某种字体用哪个文件，或用 `font_dir` 指向有权使用的本地字体目录。随包的精简中文字体只在需要时加载，无法覆盖全部语种或还原所有 SHX 字形。[预览范围](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/rendering.md)
-- **看下一行和下一页。** 替代字体可能改变图纸最初的显示高度。表格用了固定行高时，别忘了给段落留些空间。`fit_drawings` 只会缩小或保持图框，编辑后还要检查有没有压住下一行、挤到下一页。[版面示例](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/sizing.md)
+`create_docx` 和 `insert_dwg` 返回 `InsertResult`。`font_dir` 在本地目录匹配字体文件，`font_map` 将图纸中的字体名映射到可信的 TTF、OTF 或 TTC 文件。显式映射优先，缺字时依次检查其他本地候选和随包的精简中文字体。请检查 `fonts` 和 `warnings` 中的实际选字及替代记录。替代字体无法保证精确还原 SHX 字宽或覆盖所有语种。[字体配置示例](https://github.com/SuigintouAi/dwg-docx/blob/main/README.zh-CN.md)
 
-### 哪些文件适用，遇到错误怎么办
+`list_drawings` 返回包含 DWG 字节和可用预览的图纸对象列表。`extract_dwgs` 返回输出路径列表。`fit_drawings` 返回 `FitResult`，包含新文档路径和实际调整的索引。[接口速查](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/api.md)
+
+### 交付前检查
+
+- **原图。** 收件人可以取回完整 DWG，预览里看不到的图层和文件属性可能还在。先在副本里清理不便公开的内容，再插入报告。[交付前检查](https://github.com/SuigintouAi/dwg-docx/blob/main/SECURITY.md)
+
+- **标注与版面。** 对照 DWG 检查尺寸和公差。替代字体可能改变预览高度。固定行高时请预留排版空间并复核分页。[版面示例](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/sizing.md)
+
+### 适用范围与异常处理
 
 目前验证了 AC1027 和 AC1032 图纸的模型空间，以及常规 Transitional DOCX 正文段落和表格中的行内 AutoCAD.Drawing 对象。对象从 0 编号。指定插入位置时，目标必须是已经存在的空段落。
 
-所有输出均使用新路径，程序不会覆盖已有文件。遇到库抛出的异常，可查看 `DrawingError.code`。文件系统错误保留 Python 原有的异常类型。批量提取中途失败时，已经写好的文件会保留。[接口速查](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/api.md) · [已知问题](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/known-issues.md)
+目标段落可保留段落属性，含空文本运行或书签时仍会拒绝插入。合并格应选择起始格。枚举因预览损坏而失败时，仍可尝试直接提取。原图完整时可能发出 `PreviewWarning` 并成功恢复。
+
+程序保护已有文件。库内错误按 `DrawingError.code` 判断，文件系统错误保留原类型。提取中断后请先核对已写入的文件，检查异常是否带有 `completed_paths` 和 `failed_index`，再决定如何重试。[错误码与恢复](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/diagnostics.md) · [已知问题](https://github.com/SuigintouAi/dwg-docx/blob/main/docs/known-issues.md)
 
 ### 离线安装
 
