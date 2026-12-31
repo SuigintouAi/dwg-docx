@@ -2,6 +2,16 @@
 
 ## 0.2.0 · Windows & Linux
 
+| Scope · 项目 | Supported or tested | 支持或验证范围 |
+| --- | --- | --- |
+| Runtime · 运行环境 | 64-bit CPython 3.12 on Windows x64 or Linux x86-64, glibc 2.28+ | CPython 3.12 64 位。Windows x64 和 Linux x86-64，Linux 要求 glibc 2.28 及以上。 |
+| Hosts · 实测环境 | Windows 11 and Server 2022, Ubuntu 24.04, isolated AlmaLinux 8.10 and Debian 12 slim user spaces | Windows 11、Server 2022 和 Ubuntu 24.04。AlmaLinux 8.10 与 Debian 12 slim 为隔离用户空间。 |
+| Preview · 新预览 | Model space, AC1027 and AC1032. Check substitutions, dimensions and symbols. | AC1027 与 AC1032 模型空间。请核对替代字体、标注和符号。 |
+| DOCX | Inline embedded AutoCAD.Drawing objects in the main body and tables of Transitional DOCX. Linked objects are skipped. | 常规 Transitional DOCX 的正文及表格中的行内内嵌对象。跳过链接对象。 |
+| Unverified · 未验证 | Alpine/musl, ARM, macOS, other Python versions and arbitrary desktop editors | Alpine/musl、ARM、macOS、其他 Python 版本和未测试的桌面编辑器。 |
+
+[Install / 安装](writer.md) · [Object scope / 对象范围](api.md#list_drawings) · [Limits / 限制](known-issues.md)
+
 ### English
 
 See the [deployment guide](writer.md) for Windows 11 x64 and headless Linux x86-64. Checks on Debian 12 slim used an isolated filesystem inside an offline Ubuntu VM. No system fonts were installed. Matplotlib includes DejaVu fonts, and the wheel supplies a limited Chinese fallback. The same drawings were also checked with a local full Chinese font. A successful round trip does not certify visual equivalence with AutoCAD.
@@ -17,6 +27,10 @@ When a template has fixed row heights, check [font substitution and layout](writ
 模板使用固定行高时，请在每台目标机器核对[替代字体与版面](writer.md#font-layout-zh)。适配已有对象只调整显示框，保留嵌入的预览。
 
 **0.2.0rc2 实机记录** · 在 Windows 的 Word 16 和 AutoCAD 2025 中编辑两端生成件的副本。两张图、四种布局、两个生成平台共八次编辑，保存重开后均能从回提图纸读到新增圆。另有 194 份文档只做 Word 另存与重开，206 个对象的图纸和预览均保留。[版面仍需实测](sizing.md#layout)。
+
+**Evidence boundary.** The desktop results above apply to the release candidate and its test copies. Installation, DWG byte comparison, visual review and editing are separate checks.
+
+**证据边界**　上述桌面结果对应候选包及当时的测试副本。安装成功、回提字节一致、预览准确和可编辑性分别验证。
 
 ## Published Windows release and earlier tests · Windows 首版及早期实测
 

@@ -80,6 +80,10 @@ For example, one drawing generated at 420 pt wide was 362.04 pt high on Windows 
 
 ### Upgrading
 
+**From 0.1.0.** Install the matching wheel in a fresh environment. All five public functions keep their calling conventions. Both writing functions now accept `font_map`. The library no longer requires pywin32. Retain it if another application needs it. [Preview fonts](../README.en.md#fonts)
+
+**From development builds only**
+
 - Install only `dwg-docx`. Remove the old development extra `[writer]` and the separate `dwg-docx-writer` pin from requirements. Existing installations of that package are ignored. Leave pywin32 in place if other software needs it.
 - Unset `DWG_DOCX_WRITER`. The old `auto` and `rust` values still work. The former `windows` mode and unknown values raise `StorageError` with code `writer-unavailable` before rendering. The same error indicates a missing or incompatible native extension. Reinstall the correct wheel. No secondary engine runs after a failure.
 - Listing, extraction and fitting never load the writer. The internal module `dwg_docx.storage` has moved out of the installed package. For Windows acceptance only, run `python -I -B scripts/native_storage.py` in a source checkout with the installed library and pywin32 312.
@@ -167,6 +171,10 @@ assert recovered.read_bytes() == drawing.read_bytes()
 3. 用实际模板检查固定行高单元格与分页。按可用空间同时设置 `max_width_pt` 和 `max_height_pt`，给段落间距留出余量。即使字体名称相同，预览像素也可能有差异。
 
 ### 迁移
+
+**从 0.1.0 升级**　在新环境中安装对应平台的 wheel。五个公开接口沿用原有调用方式，新建和插入均新增 `font_map`。运行库不再依赖 pywin32，其他应用需要时可保留。[预览字体](../README.zh-CN.md#fonts)
+
+**仅适用于用过开发构建的环境**
 
 - 只安装 `dwg-docx`。请从开发依赖中移除原来的 `[writer]` 和单独的 `dwg-docx-writer` 固定版本。旧配套包即使留在环境中也不会被加载。若其他软件需要 pywin32，可以保留。
 - 清除 `DWG_DOCX_WRITER` 设置。原有 `auto` 和 `rust` 仍有效。原生模式 `windows` 和未知值会在渲染前报 `StorageError`，错误码为 `writer-unavailable`。扩展缺失或不兼容也会报此错误，请重新安装匹配的 wheel。写入失败不会切换其他引擎。
